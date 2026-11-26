@@ -52,7 +52,11 @@ export interface Seller {
   updated_at: string
   /** seller_pickup_addresses status (Intigo pickup address) */
   pickup_status?: 'needs_review' | 'changed' | 'unverified' | 'verified' | 'created'
+  /** included: the delivery fee is inside the displayed prices · separate: charged apart at checkout */
+  delivery_fee_mode?: DeliveryFeeMode
 }
+
+export type DeliveryFeeMode = 'included' | 'separate'
 
 // ── Product ───────────────────────────────────────────────────────
 export type ProductStatus = 'pending' | 'approved' | 'disabled'

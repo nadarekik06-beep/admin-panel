@@ -260,7 +260,7 @@ function PricingTab({ product }: { product: ProductReview }) {
         )}
         <KV label="Active discount" value={pricing.discount_amount > 0 ? `− ${formatDT(pricing.discount_amount)}` : 'None'} />
         <KV label="Seller price after discount" value={formatDT(pricing.effective_price)} strong />
-        <KV label="Delivery included (client fee of the size)" value={`+ ${formatDT(pricing.delivery.fee)}`} />
+        <KV label={pricing.delivery.included === false ? 'Delivery fee, charged apart (seller in separate mode)' : 'Delivery fee (client fee of the size)'} value={`+ ${formatDT(pricing.delivery.fee)}`} />
         {pricing.delivery.display_final_price != null && (
           <KV
             label="Client sees"

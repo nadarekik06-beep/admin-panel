@@ -10,7 +10,7 @@ import Pagination from '@/components/ui/Pagination'
 import Modal from '@/components/ui/Modal'
 import DirectPaymentActions from '@/components/payments/DirectPaymentActions'
 import { sellersApi, SellerUpdatePayload } from '@/lib/api/sellers'
-import { Seller, PaginatedResponse } from '@/types'
+import { Seller, PaginatedResponse, DeliveryFeeMode } from '@/types'
 import { format } from 'date-fns'
 
 import BrandLoader from '@/components/brand/BrandLoader'
@@ -41,6 +41,14 @@ interface SellerDetail extends Seller {
   sample_captions?:      string[] | null                      // ← NEW
   intigo_pickup_index?:  number | null   // Intigo pickup address of this seller
   intigo_pickup_label?:  string | null
+  delivery_mode_history?: { id: number; old_mode: DeliveryFeeMode; new_mode: DeliveryFeeMode; created_at: string; changed_by_name: string | null }[]
+}
+
+const modeOf = (s: Seller): DeliveryFeeMode => s.delivery_fee_mode ?? 'included'
+const MODE_LABEL: Record<DeliveryFeeMode, string> = { included: 'Included', separate: 'Separate' }
+const MODE_EFFECT: Record<DeliveryFeeMode, string> = {
+  separate: 'Their products will show the base price with "+ X DT delivery". At checkout one delivery fee per parcel (the admin client fee of the largest size) is added as its own line, and the multi-item discount no longer applies to them.',
+  included: 'Delivery is shown as free on their products again, with the usual multi-item discount.',
 }
 
 function getSellerStatus(seller: Seller): 'pending' | 'approved' | 'suspended' {
@@ -163,15 +171,20 @@ export default function SellersPage() {
   const [formErrors, setFormErrors]       = useState<Record<string, string>>({})
   const [toast, setToast]                 = useState<{ message: string; type: 'success' | 'error' } | null>(null)
   const [confirmModal, setConfirmModal]   = useState<{ type: ActionType; seller: Seller } | null>(null)
+  const [deliveryMode, setDeliveryMode]   = useState('')
+  const [selected, setSelected]           = useState<Set<number>>(() => new Set())
+  const [modeModal, setModeModal]         = useState<{ ids: number[]; names: string[]; mode: DeliveryFeeMode } | null>(null)
+  const [modeSaving, setModeSaving]       = useState(false)
 
   const fetchSellers = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await sellersApi.list({ search: search || undefined, status: status || undefined, pickup_status: pickupStatus || undefined, page })
+      const res = await sellersApi.list({ search: search || undefined, status: status || undefined, pickup_status: pickupStatus || undefined, delivery_mode: deliveryMode || undefined, page })
       setSellers(res)
+      setSelected(new Set())   // a selection never outlives the rows it was made on
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
-  }, [search, status, pickupStatus, page])
+  }, [search, status, pickupStatus, deliveryMode, page])
 
   useEffect(() => { const t = setTimeout(fetchSellers, 300); return () => clearTimeout(t) }, [fetchSellers])
 
@@ -239,7 +252,43 @@ export default function SellersPage() {
     finally { setActionLoading(null) }
   }
 
+  const rows = sellers?.data ?? []
+  const allSelected = rows.length > 0 && rows.every(r => selected.has(r.id))
+  const toggleOne = (id: number) => setSelected(prev => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  // Only the sellers that would actually change are sent and named in the confirmation
+  const askMode = (list: Seller[], mode: DeliveryFeeMode) => {
+    const changing = list.filter(s => modeOf(s) !== mode)
+    if (!changing.length) { setToast({ message: `Already "${MODE_LABEL[mode]}".`, type: 'success' }); return }
+    setModeModal({ ids: changing.map(s => s.id), names: changing.map(s => s.name), mode })
+  }
+  const applyMode = async () => {
+    if (!modeModal || modeSaving) return
+    setModeSaving(true)
+    try {
+      const res = await sellersApi.setDeliveryMode(modeModal.ids, modeModal.mode)
+      setModeModal(null)
+      setToast({ message: res.message, type: 'success' })
+      fetchSellers()
+    } catch { setToast({ message: 'Failed to change the delivery fee mode.', type: 'error' }) }
+    finally { setModeSaving(false) }
+  }
+
   const columns: Column<Seller>[] = [
+    {
+      key: 'select',
+      header: (
+        <input type="checkbox" aria-label="Select all sellers on this page" checked={allSelected}
+          onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map(r => r.id)))} />
+      ),
+      render: (row) => (
+        <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.id)} onChange={() => toggleOne(row.id)} />
+      ),
+    },
     {
   key: 'name', header: 'Seller',
   render: (row) => (
@@ -263,6 +312,24 @@ export default function SellersPage() {
           <PickupStatusBadge status={row.pickup_status ?? 'needs_review'} />
         </Link>
       ),
+    },
+    {
+      key: 'delivery_fee_mode', header: 'Delivery fees',
+      render: (row) => {
+        const mode = modeOf(row)
+        const next: DeliveryFeeMode = mode === 'separate' ? 'included' : 'separate'
+        return (
+          <button type="button" role="switch" aria-checked={mode === 'separate'}
+            aria-label={`Delivery fees of ${row.name}: ${MODE_LABEL[mode]}. Switch to ${MODE_LABEL[next]}`}
+            title={`Switch to ${MODE_LABEL[next]}`} onClick={() => askMode([row], next)}
+            className="inline-flex items-center gap-2 whitespace-nowrap">
+            <span className={`relative inline-block w-8 h-[18px] rounded-full transition-colors ${mode === 'separate' ? 'bg-accent-orange' : 'bg-accent-green'}`}>
+              <span className={`absolute top-[2px] w-[14px] h-[14px] rounded-full bg-white transition-all ${mode === 'separate' ? 'left-[16px]' : 'left-[2px]'}`} />
+            </span>
+            <span className="text-xs font-semibold text-text-secondary">{MODE_LABEL[mode]}</span>
+          </button>
+        )
+      },
     },
     {
       key: 'products_count', header: 'Products',
@@ -332,8 +399,8 @@ export default function SellersPage() {
 
       {/* ── Filters ── */}
       <div className="bg-bg-card border border-border rounded-xl p-4">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
+          <div className="relative flex-1 sm:min-w-[240px]">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
             <input type="text" placeholder="Search sellers…" value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1) }}
@@ -351,6 +418,12 @@ export default function SellersPage() {
             <option value="to_update">À traiter (modifiée / non vérifiée / à créer)</option>
             {(Object.keys(PICKUP_STATUS) as PickupStatus[]).map(k => <option key={k} value={k}>{PICKUP_STATUS[k].label}</option>)}
           </select>
+          <select value={deliveryMode} onChange={(e) => { setDeliveryMode(e.target.value); setPage(1) }} aria-label="Delivery fee mode"
+            className="bg-bg-primary border border-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent-purple transition-colors">
+            <option value="">All delivery fee modes</option>
+            <option value="included">Delivery fees: included</option>
+            <option value="separate">Delivery fees: separate</option>
+          </select>
         </div>
       </div>
 
@@ -361,7 +434,20 @@ export default function SellersPage() {
             Sellers {sellers && <span className="ml-2 text-xs font-normal text-text-muted">({sellers.total} total)</span>}
           </h2>
         </div>
-        <DataTable columns={columns} data={sellers?.data ?? []} loading={loading} emptyMessage="No sellers found." keyField="id" />
+        {selected.size > 0 && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-border bg-bg-hover/40">
+            <span className="text-sm text-text-primary font-medium">{selected.size} selected</span>
+            <span className="text-xs text-text-muted">Delivery fees:</span>
+            {(['separate', 'included'] as DeliveryFeeMode[]).map(mode => (
+              <button key={mode} type="button" onClick={() => askMode(rows.filter(r => selected.has(r.id)), mode)}
+                className="px-3 py-1.5 rounded-lg border border-border text-sm text-text-secondary hover:bg-bg-hover transition-colors">
+                Set to {MODE_LABEL[mode]}
+              </button>
+            ))}
+            <button type="button" onClick={() => setSelected(new Set())} className="text-xs text-text-muted hover:text-text-primary">Clear</button>
+          </div>
+        )}
+        <DataTable columns={columns} data={rows} loading={loading} emptyMessage="No sellers found." keyField="id" />
         {sellers && sellers.last_page > 1 && (
           <Pagination currentPage={sellers.current_page} lastPage={sellers.last_page} total={sellers.total} from={sellers.from} to={sellers.to} onPageChange={setPage} />
         )}
@@ -460,6 +546,16 @@ export default function SellersPage() {
               <InfoCard label="City"                 value={viewSeller.city} />
               <InfoCard label="Joined"               value={format(new Date(viewSeller.created_at), 'MMM d, yyyy')} />
               <InfoCard label="App Status"           value={viewSeller.app_status} />
+              <div className="sm:col-span-2 p-3 rounded-lg border" style={{ background: '#0d0f14', borderColor: '#1e2128' }}>
+                <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: '#6b7280' }}>Delivery fees</p>
+                <p className="text-sm font-medium" style={{ color: '#fcfdfd' }}>{MODE_LABEL[modeOf(viewSeller)]}</p>
+                {viewSeller.delivery_mode_history?.map(h => (
+                  <p key={h.id} className="text-xs text-text-muted mt-1">
+                    {format(new Date(h.created_at.replace(' ', 'T') + (h.created_at.includes('Z') ? '' : 'Z')), 'MMM d, yyyy HH:mm')}
+                    {' · '}{MODE_LABEL[h.old_mode]} → {MODE_LABEL[h.new_mode]} · {h.changed_by_name ?? 'unknown admin'}
+                  </p>
+                ))}
+              </div>
               <InfoCard label="Active Plan"          value={
                 viewSeller.active_plan === 'red'   ? '🔴 Red Pepper'   :
                 viewSeller.active_plan === 'black' ? '⚫ Black Pepper' :
@@ -608,6 +704,34 @@ export default function SellersPage() {
           </div>
         )}
       </SellerDetailsShell>
+
+      {/* ── Confirm delivery fee mode ── */}
+      <Modal
+        open={!!modeModal}
+        onClose={() => { if (!modeSaving) setModeModal(null) }}
+        title={modeModal ? `Delivery fees: ${MODE_LABEL[modeModal.mode]}` : ''}
+        size="sm"
+      >
+        {modeModal && (
+          <>
+            <p className="text-text-secondary text-sm mb-2">
+              Switch {modeModal.ids.length === 1 ? `"${modeModal.names[0]}"` : `${modeModal.ids.length} sellers`} to <strong>{MODE_LABEL[modeModal.mode]}</strong>?
+            </p>
+            {modeModal.ids.length > 1 && <p className="text-xs text-text-muted mb-2">{modeModal.names.join(', ')}</p>}
+            <p className="text-text-secondary text-sm mb-2">{MODE_EFFECT[modeModal.mode]}</p>
+            <p className="text-text-muted text-xs mb-4">
+              Applies at once to product pages, carts and new orders. Past orders do not change. Seller payout, commission and the total a buyer pays at checkout stay the same.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setModeModal(null)} disabled={modeSaving} className="px-4 py-2 rounded-lg border border-border text-text-secondary hover:bg-bg-hover transition-colors text-sm">Cancel</button>
+              <button onClick={applyMode} disabled={modeSaving}
+                className="px-4 py-2 rounded-lg text-white text-sm font-medium bg-accent-green hover:bg-accent-green/90 transition-colors disabled:opacity-60">
+                {modeSaving ? 'Saving…' : 'Confirm'}
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
 
       {/* ── Confirm action modal ── */}
       <Modal

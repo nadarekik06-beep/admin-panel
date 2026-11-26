@@ -504,7 +504,7 @@ export default function ProductEditorForm(props: ProductEditorFormProps) {
                   <p className="mt-1.5 text-[11px] font-semibold text-amber-400">Gender missing: this product will not appear in gendered searches.</p>
                 )}
               </Field>
-              <Field label="Parcel size" required hint="S fits in a shoebox · L a large box (shoes, bags, small appliances) · XL bulky or heavy (furniture, large appliances). Sets the delivery included in the displayed price (Delivery & Fees) and Intigo's package size.">
+              <Field label="Parcel size" required hint="S fits in a shoebox · L a large box (shoes, bags, small appliances) · XL bulky or heavy (furniture, large appliances). Sets the delivery fee (Delivery & Fees) and Intigo's package size.">
                 <select value={state.parcel_size} onChange={(e) => set('parcel_size', e.target.value as 'S' | 'L' | 'XL')} className={inputCls(false)}>
                   <option value="S">S · small</option>
                   <option value="L">L · large</option>
@@ -517,7 +517,7 @@ export default function ProductEditorForm(props: ProductEditorFormProps) {
                 )}
                 {p.display_price != null && (
                   <p className="mt-1.5 text-[11px] text-text-muted">
-                    Saved price and size: the client sees <b className="text-text-primary">{Number(p.display_price).toFixed(3)} TND</b> (delivery included, shown as free).
+                    Saved price and size: the client sees <b className="text-text-primary">{Number(p.display_price).toFixed(3)} TND</b> ({p.delivery_fee_mode === 'separate' ? 'delivery charged apart' : 'delivery shown as free'}).
                   </p>
                 )}
               </Field>

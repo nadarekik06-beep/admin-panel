@@ -274,6 +274,8 @@ export interface Complaint {
   adjustments?:        SellerAdjustment[]
   allowed_transitions?: ComplaintStatus[]
   fees?:               ComplaintFees
+  /** Sent for separate-delivery parcels only */
+  separate_delivery?: { fee: number; reason_is_fault: boolean }
   costs?:              ComplaintCost[]
   exchange?:           ExchangeInfo
   refund_task?:        { id: number; status: string; delivery_guy?: { id: number; name: string } | null } | null

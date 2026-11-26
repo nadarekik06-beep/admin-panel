@@ -39,7 +39,7 @@ interface AdminProduct {
   description: string | null
   short_description: string | null
   price: string | number
-  /** What the client sees: seller price + the delivery included for the product's size */
+  /** The price buyers see (per the seller's delivery fee mode) */
   display_price?: number
   parcel_size?: 'S' | 'L' | 'XL'
   /** false: the size was never chosen by the seller or an admin (older products silently got S) */
@@ -228,7 +228,7 @@ export default function ProductsPage() {
               )}
               {row.parcel_size_confirmed === false && (
                 <span
-                  title="The parcel size was never chosen by the seller or an admin (older products silently got S). It sets the delivery included in the displayed price: open the product and set it."
+                  title="The parcel size was never chosen by the seller or an admin (older products silently got S). It sets the delivery fee: open the product and set it."
                   className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full bg-[#f59e0b]/10 text-[#fbbf24] border border-[#f59e0b]/30"
                 >
                   Size {row.parcel_size ?? 'S'} not confirmed
@@ -286,7 +286,7 @@ export default function ProductsPage() {
         <div>
           <span className="font-medium text-text-primary" title="Seller price">{formatCurrency(row.price)}</span>
           {row.display_price != null && (
-            <p className="text-[11px] text-text-muted" title="Seller price + delivery included for this parcel size">
+            <p className="text-[11px] text-text-muted" title="Price shown to buyers (per the seller's delivery fee mode)">
               Client sees {formatCurrency(row.display_price)}
             </p>
           )}

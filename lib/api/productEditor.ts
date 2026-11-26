@@ -92,8 +92,10 @@ export interface EditorPayload {
     /** Browsing gender: the resolved value, and the admin's own choice (gender_override) */
     gender?: 'women' | 'men' | 'unisex' | 'kids' | null
     gender_override?: 'women' | 'men' | 'unisex' | 'kids' | null
-    /** What the client sees for the SAVED price and size: base price + the delivery included */
+    /** What the client sees for the SAVED price and size (per the seller's delivery fee mode) */
     display_price?: number
+    /** Sent only for sellers in separate mode */
+    delivery_fee_mode?: 'separate'
     /** Client fee included in the displayed price, per parcel size (Delivery & Fees) */
     included_fees?: Record<'S' | 'L' | 'XL', number>
     admin_note: string | null

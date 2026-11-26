@@ -60,8 +60,10 @@ export const adminComplaintApi = {
 
   getOne: (id: number) => jsonRequest<{ success: boolean; data: Complaint }>('GET', `/admin/complaints/${id}`),
 
-  /** Approve (also overrides a seller refusal); optionally decide who pays the return shipping. */
-  approve: (id: number, note?: string, shipping_payer?: 'seller' | 'client') => patch(id, 'approve', { note, shipping_payer }),
+  /** Approve (also overrides a seller refusal); optionally decide who pays the return shipping.
+   *  refund_delivery: separate-delivery parcels, refund the delivery although the reason is not a seller fault. */
+  approve: (id: number, note?: string, shipping_payer?: 'seller' | 'client', refund_delivery?: boolean) =>
+    patch(id, 'approve', { note, shipping_payer, refund_delivery }),
   /** Reject (also overrides a seller acceptance). */
   reject: (id: number, rejection_reason: string) => patch(id, 'reject', { rejection_reason }),
   schedulePickup: (id: number, body: { carrier?: string; date?: string; tracking?: string; note?: string }) => patch(id, 'schedule-pickup', body),

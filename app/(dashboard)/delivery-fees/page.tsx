@@ -1,7 +1,7 @@
 'use client'
 
-// Delivery & Fees: per parcel size (S / L / XL), the fee included in every
-// displayed price (the client sees delivery as free), what Intigo charges to
+// Delivery & Fees: per parcel size (S / L / XL), the client fee (per the seller's
+// delivery fee mode: shown as free, or charged apart), what Intigo charges to
 // deliver and to bring a parcel back; the after-sale fees per size (complaint return,
 // exchange), the "customer may open the parcel" and "exchange parcel" switches and the checkout
 // payment methods. Values apply to NEW orders / complaints only: each keeps
@@ -30,7 +30,7 @@ const SIZE_INFO: Record<ParcelSize, string> = {
 }
 
 const COLUMNS: { key: SizeField; label: string; help: string }[] = [
-  { key: 'client_fee', label: 'Client fee', help: 'Included in the displayed price of every product of this size, live. The client sees delivery as free.' },
+  { key: 'client_fee', label: 'Client fee', help: 'Applied live. Included-mode sellers: inside the product price, delivery shown as free. Separate-mode sellers: charged once per parcel at checkout.' },
   { key: 'agency_cost', label: 'Intigo delivery cost', help: 'What Intigo keeps per delivered parcel.' },
   { key: 'return_fee', label: 'Intigo return fee', help: 'Charged when a refused parcel comes back (4.280 TTC; see the S tiers below).' },
 ]
@@ -160,8 +160,8 @@ export default function DeliveryFeesPage() {
         <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
           Delivery company: Intigo{data ? ` (${data.intigo.mode === 'live' ? 'live' : 'fake mode: no real parcels'})` : ''} · <Link href="/intigo" style={{ color: GOLD, fontWeight: 700 }}>Intigo page</Link>.
           Each seller in an order ships one parcel; its size is the largest of its products (S / L / XL) and sets every amount below.
-          Delivery is free for the client: the client fee of a product&apos;s size is included in its displayed price, and a change here
-          re-prices every product of that size at once. Existing orders, payouts and reports keep the amounts frozen at checkout.
+          The client fee depends on each seller&apos;s delivery fee mode (Sellers page): shown as free for included sellers, charged once per parcel for separate ones. A change here
+          applies at once. Existing orders, payouts and reports keep the amounts frozen at checkout.
         </p>
       </div>
 

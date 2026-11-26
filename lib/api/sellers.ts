@@ -4,6 +4,7 @@ import api from '../axios'
 interface SellersParams {
   status?: string
   pickup_status?: string
+  delivery_mode?: string
   search?: string
   page?: number
   per_page?: number
@@ -42,6 +43,11 @@ export const sellersApi = {
   },
   async reject(id: number, reason?: string) {
     await api.patch(`/admin/sellers/${id}/reject`, { reason })
+  },
+  /** Switches the delivery fee mode of one or several sellers (logged server-side). */
+  async setDeliveryMode(sellerIds: number[], mode: 'included' | 'separate'): Promise<{ message: string }> {
+    const res = await api.post('/admin/sellers/delivery-mode', { seller_ids: sellerIds, mode })
+    return res.data
   },
   async suspend(id: number) {
     await api.patch(`/admin/sellers/${id}/suspend`)

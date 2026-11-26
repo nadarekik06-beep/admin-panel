@@ -555,7 +555,7 @@ export default function FinancePage() {
                   <KpiCard label="Platform-funded discounts" value={fmt(overview.kpis.total_platform_funded_discounts ?? 0)} color="#8b5cf6" icon={TrendingDown}
                     sub="Paid to sellers on platform-funded promotions (already deducted from commission & profit)" />
                   <KpiCard label="Delivery collected" value={fmt(overview.kpis.total_delivery_fees)} color="#3b82f6" icon={Package}
-                    sub="One parcel fee per shop, included in the displayed prices" />
+                    sub="One parcel fee per shop (both delivery fee modes)" />
                   {Number(overview.kpis.total_seller_shipping ?? 0) > 0 && (
                     <KpiCard label="Shipping · Sellers" value={fmt(overview.kpis.total_seller_shipping ?? 0)} color="#f59e0b" icon={Package}
                       sub="Old orders only (seller-offered free delivery)" />
@@ -566,6 +566,14 @@ export default function FinancePage() {
                   )}
                   <KpiCard label="Paid to Agency"  value={fmt(overview.kpis.total_shipping_cost ?? 0)} color="#ef4444" icon={TrendingDown}
                     sub={`Net shipping: ${fmt(Number(overview.kpis.total_delivery_fees ?? 0) + Number(overview.kpis.total_seller_shipping ?? 0) - Number(overview.kpis.total_shipping_cost ?? 0))}`} />
+                  {/* Fees collected vs Intigo cost per delivery fee mode (sent once separate parcels exist) */}
+                  {overview.kpis.delivery_by_mode && (['separate', 'included'] as const).map(mode => {
+                    const m = overview.kpis.delivery_by_mode![mode]
+                    return (
+                      <KpiCard key={mode} label={`Delivery margin · ${mode}`} value={fmt(m.margin)} color={Number(m.margin) < 0 ? '#ef4444' : '#10b981'} icon={Package}
+                        sub={`${m.parcels} parcel(s) · fees collected ${fmt(m.fees_collected)}${mode === 'separate' ? ` · charged at checkout ${fmt(m.charged_apart)}` : ''} · Intigo cost ${fmt(m.intigo_cost)}`} />
+                    )
+                  })}
                   <KpiCard label="Seller Payouts"  value={fmt(overview.kpis.total_seller_payouts)}  color="#a78bfa" icon={DollarSign}  />
                   {/* Returns refunded to clients; seller debits (refunds after payout, return shipping) not settled yet */}
                   <KpiCard label="Returns Refunded" value={fmt(overview.kpis.returns_refunded ?? 0)} color="#d946ef" icon={TrendingDown}
@@ -779,6 +787,9 @@ export default function FinancePage() {
                             </td>
                             <td style={{ ...td(true), color: '#db142e', fontWeight: 700 }}>{fmt(row.commission_amount)}</td>
                             <td style={{ ...td(true) }}>
+                              {row.delivery_mode === 'separate' && (
+                                <p style={{ margin: 0, fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>Separate · charged {fmt(row.delivery_fee_charged)}</p>
+                              )}
                               {Number(row.shipping_cost ?? 0) > 0 ? (() => {
                                 const payer = SHIPPING_PAYER[row.shipping_paid_by] ?? SHIPPING_PAYER.customer
                                 const collected = Number(row.delivery_fee ?? 0) + Number(row.seller_shipping_charge ?? 0)

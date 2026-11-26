@@ -89,11 +89,15 @@ interface Detail {
     seller_net_amount: number
     // Parcel cash flow (null on legacy orders)
     is_free_delivery?: boolean | null
-    /** 'included': delivery inside the displayed prices; null on older orders */
+    /** 'included' | 'separate'; null on older orders */
     pricing_model?: string | null
+    // Sent for separate-delivery parcels only (absent = included)
+    delivery_mode?: 'included' | 'separate'
+    delivery_fee_charged?: number
+    delivery_cost?: number
     /** What the client paid for this parcel (after returns) */
     client_paid?: number
-    /** Sum of the fees included in the displayed prices of its units */
+    /** Sum of the per-unit delivery fees of its units (included mode) */
     included_fees_total?: number
     /** Given to the client for ordering several items from this shop */
     multi_item_discount?: number
@@ -457,12 +461,23 @@ export default function FinanceOrderDrawer({ sellerOrderId, orderNumber, onClose
                   <>
                     <div style={{ borderTop: '1px dashed rgba(255,255,255,0.08)', margin: '4px 0' }} />
                     <Line label="Client paid" value={fmt(f.client_paid ?? 0)} color="#14b8a6" strong
-                      sub="Displayed prices (delivery included) − coupon − multi-item discount" />
-                    <Line label="· Delivery included in the displayed prices" value={fmt(f.included_fees_total ?? 0)} />
+                      sub="Displayed prices − coupon − multi-item discount" />
+                    <Line label="· Per-unit delivery fees" value={fmt(f.included_fees_total ?? 0)} />
                     <Line label="· Multi-item discount given" value={`−${fmt(f.multi_item_discount ?? 0)}`} color="#34d399" />
                     <Line label="· Delivery collected (parcel fee)" value={fmt(f.delivery_fee)} color="#3b82f6" />
                   </>
                 )}
+                {f.delivery_mode === 'separate' && (
+                  <>
+                    <div style={{ borderTop: '1px dashed rgba(255,255,255,0.08)', margin: '4px 0' }} />
+                    <Line label="Client paid" value={fmt(f.client_paid ?? 0)} color="#14b8a6" strong
+                      sub="Items − coupon + delivery fee" />
+                    <Line label="· Delivery fee charged at checkout" value={fmt(f.delivery_fee_charged ?? 0)} color="#3b82f6" />
+                    <Line label="· Delivery collected (after returns)" value={fmt(f.delivery_fee)} color="#3b82f6" />
+                    <Line label="· Intigo tariff at checkout" value={fmt(f.delivery_cost ?? 0)} color="#ef4444" />
+                  </>
+                )}
+                <Line label="Delivery fee mode" value={f.delivery_mode === 'separate' ? 'Separate' : 'Included'} />
                 <div style={{ borderTop: '1px dashed rgba(255,255,255,0.08)', margin: '4px 0' }} />
                 <Line
                   label="Shipping"
@@ -471,7 +486,7 @@ export default function FinanceOrderDrawer({ sellerOrderId, orderNumber, onClose
                   sub={payer ? `Paid by: ${payer.label}${shippingCollected > 0 ? ` · collected +${fmt(shippingCollected)}` : ''}` : null}
                 />
                 {Number(f.delivery_fee) > 0 && (
-                  <Line label={f.pricing_model === 'included' ? '· Parcel fee collected (inside the prices)' : '· Delivery fee from customer'} value={`+${fmt(f.delivery_fee)}`} color="#3b82f6" />
+                  <Line label={f.pricing_model === 'included' ? '· Parcel fee collected' : '· Delivery fee from customer'} value={`+${fmt(f.delivery_fee)}`} color="#3b82f6" />
                 )}
                 {Number(f.seller_shipping_charge) > 0 && (
                   <Line label="· Charged to seller (free shipping, old order)" value={`+${fmt(f.seller_shipping_charge)}`} color="#f59e0b" />

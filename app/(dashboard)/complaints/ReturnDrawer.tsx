@@ -605,6 +605,7 @@ function StepModal({ kind, complaint: c, onClose, onDone }: {
   const [text,       setText]       = useState('')
   const [payer,      setPayer]      = useState<Payer>(c.shipping_payer ?? 'seller')
   const [nid,        setNid]        = useState(c.intigo_exchange_nid ?? '')
+  const [refundDelivery, setRefundDelivery] = useState(false)
   const live = money(c, payer)
   const defaultPayer = c.fees?.default_payer ?? c.shipping_payer
   const [carrier,    setCarrier]    = useState('')
@@ -638,7 +639,7 @@ function StepModal({ kind, complaint: c, onClose, onDone }: {
       setSaving(true)
       let res: { message?: string } | undefined
       switch (kind) {
-        case 'approve': res = await adminComplaintApi.approve(c.id, text || undefined, payer); break
+        case 'approve': res = await adminComplaintApi.approve(c.id, text || undefined, payer, refundDelivery && payer === 'seller' ? true : undefined); break
         case 'reject':
           if (text.trim().length < 10) throw new Error('Give the client a reason (at least 10 characters).')
           res = await adminComplaintApi.reject(c.id, text.trim()); break
@@ -716,6 +717,19 @@ function StepModal({ kind, complaint: c, onClose, onDone }: {
               {defaultPayer && payer !== defaultPayer && ' Changed from the reason’s default: logged in the history.'}
               {exchange && ' The replacement stock is held and the Intigo exchange parcel is booked on approval.'}
             </p>
+            {c.separate_delivery && !exchange && (
+              <div style={{ fontSize: 11.5, color: 'var(--t2)', margin: '0 0 12px', lineHeight: 1.5 }}>
+                Separate delivery fee {dt(c.separate_delivery.fee)}: refunded to the client and charged to the seller only on a
+                full return of the parcel when the seller is at fault (wrong or damaged item, or you switch the payer to the seller).
+                The amount above is updated on approval.
+                {!c.separate_delivery.reason_is_fault && payer === 'seller' && c.shipping_payer === 'seller' && (
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 6, color: 'var(--t1)', fontWeight: 700 }}>
+                    <input type="checkbox" checked={refundDelivery} onChange={e => setRefundDelivery(e.target.checked)} />
+                    Exception: this reason is not a seller fault, refund the delivery fee anyway and charge the seller
+                  </label>
+                )}
+              </div>
+            )}
           </>
         )}
 
