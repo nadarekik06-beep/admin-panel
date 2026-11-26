@@ -13,6 +13,7 @@ import clsx from 'clsx'
 import { Layers } from 'lucide-react'
 import type { StockBreakdown, StockBreakdownVariant, StockState } from '@/types/productReview'
 import { formatDT } from '@/app/(dashboard)/products/reviewUtils'
+import { sortBySize } from '@/lib/sizes'
 
 const STATE: Record<StockState, { label: string; row: string; num: string; badge: string }> = {
   out:      { label: 'Out of stock', row: 'border-l-accent-red bg-accent-red/[0.06]',       num: 'text-accent-red',    badge: 'bg-accent-red/10 text-accent-red border-accent-red/25' },
@@ -48,7 +49,7 @@ export function VariantStockList({ breakdown, compact = false }: { breakdown: St
   return (
     <div>
       <ul className={clsx(compact ? 'space-y-1' : 'space-y-1.5')}>
-        {breakdown.variants.map((v) => {
+        {sortBySize(breakdown.variants, (row) => row.options.map((o) => ({ attribute: { slug: o.attribute }, value: o.value }))).map((v) => {
           const st = STATE[v.state]
           return (
             <li key={v.id} className={clsx('flex items-center gap-2.5 rounded-lg border border-border border-l-[3px]', compact ? 'px-2 py-1' : 'px-2.5 py-1.5', st.row)}>

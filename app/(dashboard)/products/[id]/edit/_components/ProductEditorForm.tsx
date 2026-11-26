@@ -29,6 +29,7 @@ import {
 
 import BrandLoader from '@/components/brand/BrandLoader'
 import { usePageLoading } from '@/components/brand/NavigationLoader'
+import { sortAttributeOptions } from '@/lib/sizes'
 const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api').replace(/\/api\/?$/, '')
 const LEAVE_MSG = 'You have unsaved changes. Leave without saving?'
 
@@ -143,8 +144,8 @@ export default function ProductEditorForm(props: ProductEditorFormProps) {
       .then((r) => r.json())
       .then((j) => {
         const d = j.data ?? {}
-        setVariantAxes((d.variant_attributes ?? []).filter((a: Attribute) => a.options?.length > 0))
-        setInfoAxes(d.info_attributes ?? [])
+        setVariantAxes(sortAttributeOptions<Attribute>((d.variant_attributes ?? []).filter((a: Attribute) => a.options?.length > 0)))
+        setInfoAxes(sortAttributeOptions<Attribute>(d.info_attributes ?? []))
       })
       .catch(() => { setVariantAxes([]); setInfoAxes([]) })
       .finally(() => setAxesLoading(false))

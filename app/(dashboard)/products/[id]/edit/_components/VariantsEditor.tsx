@@ -11,6 +11,7 @@ import {
   activeColorGroups, colorIdsOf, groupKey, isColorAxis, uid, variantLabel,
 } from './editorModel'
 import BrandLoader from '@/components/brand/BrandLoader'
+import { sortByOptionIds, sortSizeOptions } from '@/lib/sizes'
 
 interface Props {
   state: EditorState
@@ -73,6 +74,13 @@ export default function VariantsEditor({ state, setState, axes, axesLoading, has
     return <EmptyNote>This subcategory has no variant attributes, so the product is sold as a single item. Stock and price are set in <b>Pricing &amp; Stock</b>.</EmptyNote>
   }
 
+  // Display order only: `index` still points at the row in the form (edits and errors use it).
+  // New rows stay at the end, so a row never jumps while it is being filled in.
+  const inSizeOrder = (list: { row: VariantRow; index: number }[]) => [
+    ...sortByOptionIds(list.filter(({ row }) => row.id !== null), ({ row }) => row.option_ids, axes),
+    ...list.filter(({ row }) => row.id === null),
+  ]
+
   const table = (list: { row: VariantRow; index: number }[], showColor: boolean) => (
     <div className="overflow-x-auto -mx-1 px-1">
       <table className="w-full text-sm min-w-[760px]">
@@ -89,7 +97,7 @@ export default function VariantsEditor({ state, setState, axes, axesLoading, has
           </tr>
         </thead>
         <tbody>
-          {list.map(({ row, index }) => {
+          {inSizeOrder(list).map(({ row, index }) => {
             const optErr = errors[`variants.${index}.option_ids`]
             return (
               <FragmentRow key={row.key}>
@@ -120,7 +128,7 @@ export default function VariantsEditor({ state, setState, axes, axesLoading, has
                           aria-label={axis.name}
                         >
                           <option value="">Select…</option>
-                          {axis.options.map((o) => <option key={o.id} value={o.id}>{o.value}</option>)}
+                          {sortSizeOptions(axis, axis.options).map((o) => <option key={o.id} value={o.id}>{o.value}</option>)}
                         </select>
                       </td>
                     )

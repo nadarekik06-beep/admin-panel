@@ -26,6 +26,7 @@ import {
 
 import BrandLoader from '@/components/brand/BrandLoader'
 import { usePageLoading } from '@/components/brand/NavigationLoader'
+import { sortSizeOptions } from '@/lib/sizes'
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function ActiveBadge({ active }: { active: boolean }) {
@@ -349,7 +350,7 @@ function AttributeTranslationsModal({ attr, onClose, onSaved }: {
         <input value={name.ar} onChange={e => setName(n => ({ ...n, ar: e.target.value }))} placeholder="الاسم" dir="rtl" className={cell} />
       </div>
       <div className="space-y-2 max-h-[45vh] overflow-y-auto pr-1">
-        {attr.options.map(o => (
+        {sortSizeOptions(attr, attr.options).map(o => (
           <div key={o.id} className="grid grid-cols-3 gap-2 items-center">
             <span className="flex items-center gap-1.5 text-xs text-text-secondary">
               {attr.type === 'color' && o.color_hex && <span className="w-3 h-3 rounded-full border border-border flex-shrink-0" style={{ background: o.color_hex }} />}
@@ -652,7 +653,7 @@ function AttributeManager({ subcategory, onClose }: AttributeManagerProps) {
 
                         {/* Existing options */}
                         <div className="flex flex-wrap gap-1.5 mb-2">
-                          {attr.options.map(opt => (
+                          {sortSizeOptions(attr, attr.options).map(opt => (
                             <div key={opt.id}
                               className="flex items-center gap-1.5 bg-bg-primary border border-border rounded-lg px-2 py-1 text-xs font-medium text-text-secondary group">
                               {attr.type === 'color' && opt.color_hex && (

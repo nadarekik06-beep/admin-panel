@@ -10,6 +10,7 @@ import type { Attribute, AttributeValues } from '@/components/types'
 import AttributeField from '../../app/(dashboard)/brand-products/AttributeField'
 
 import BrandLoader from '@/components/brand/BrandLoader'
+import { sortAttributeOptions } from '@/lib/sizes'
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api').replace(/\/api\/?$/, '')
 
 interface Props {
@@ -23,12 +24,12 @@ interface Props {
 export default function DynamicAttributeSection({
   subcategoryId, values, onChange, disabled = false, overrideAttributes,
 }: Props) {
-  const [attributes, setAttributes] = useState<Attribute[]>(overrideAttributes ?? [])
+  const [attributes, setAttributes] = useState<Attribute[]>(sortAttributeOptions(overrideAttributes ?? []))
   const [loading, setLoading] = useState(!overrideAttributes)
 
   useEffect(() => {
     if (overrideAttributes !== undefined) {
-      setAttributes(overrideAttributes)
+      setAttributes(sortAttributeOptions(overrideAttributes))
       setLoading(false)
       return
     }
@@ -37,7 +38,7 @@ export default function DynamicAttributeSection({
       .then(r => r.json())
       .then(j => {
         const data = j.data ?? {}
-        setAttributes(Array.isArray(data) ? data : (data.info_attributes ?? []))
+        setAttributes(sortAttributeOptions<Attribute>(Array.isArray(data) ? data : (data.info_attributes ?? [])))
       })
       .catch(() => setAttributes([]))
       .finally(() => setLoading(false))

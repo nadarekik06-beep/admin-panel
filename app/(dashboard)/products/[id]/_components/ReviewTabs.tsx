@@ -12,6 +12,7 @@ import Badge from '@/components/ui/Badge'
 import type { ProductReview, ReviewHistoryEvent } from '@/types/productReview'
 import { AVAILABILITY_META, planStyle, formatDT } from '../../reviewUtils'
 import type { GalleryFilter } from './MediaGallery'
+import { sortBySize } from '@/lib/sizes'
 
 type TabKey = 'variants' | 'specs' | 'description' | 'pricing' | 'shipping' | 'seller' | 'history'
 
@@ -113,7 +114,7 @@ function VariantsTab({ product, onShowImages }: { product: ProductReview; onShow
           </tr>
         </thead>
         <tbody>
-          {variants.map((v) => {
+          {sortBySize(variants, (row) => row.options.map((o) => ({ attribute: { slug: o.attribute_slug, name: o.attribute }, value: o.value }))).map((v) => {
             const colors = v.options.filter((o) => o.attribute_slug === 'color')
             const avail  = AVAILABILITY_META[v.availability]
             return (

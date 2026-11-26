@@ -10,6 +10,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Info, AlertCircle, Plus, Trash2 } from 'lucide-react'
 import type { Attribute } from '@/components/types'
+import { sortByOptionIds, sortSizeOptions } from '@/lib/sizes'
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -281,7 +282,7 @@ export default function VariantBuilder({
                   {axis.name} <span style={{ fontWeight: 500, color: dim, textTransform: 'none', letterSpacing: 0 }}>({selected.length} selected)</span>
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {axis.options.map(opt => {
+                  {sortSizeOptions(axis, axis.options).map(opt => {
                     const isSel = selected.includes(opt.id)
                     return (
                       <button key={opt.id} type="button" disabled={disabled} onClick={() => toggleNonColor(axisIdx, opt.id)}
@@ -335,13 +336,14 @@ export default function VariantBuilder({
             ))}
           </div>
 
-          {rows.map((row, rowIdx) => {
+          {/* Display order only: each row keeps its index (edits and errors use it) */}
+          {sortByOptionIds(rows.map((row, rowIdx) => ({ row, rowIdx })), ({ row }) => row.option_ids, axes).map(({ row, rowIdx }, position) => {
             const colorOptIds = colorAxis ? row.option_ids.filter(id => colorAxis.options.some(o => o.id === id)) : []
             const otherOptIds = colorAxis ? row.option_ids.filter(id => !colorAxis.options.some(o => o.id === id)) : row.option_ids
             const colorLabel  = colorOptIds.map(id => colorAxis?.options.find(o => o.id === id)?.value ?? '?').join('+')
             const otherLabel  = otherOptIds.map(id => { for (const axis of axes) { const opt = axis.options.find(o => o.id === id); if (opt) return opt.value } return '?' }).join(' / ')
             const label       = [colorLabel, otherLabel].filter(Boolean).join(' / ')
-            const isLast      = rowIdx === rows.length - 1
+            const isLast      = position === rows.length - 1
             const stockErr    = mergedErrors[rowIdx]
             return (
               <div key={row.option_ids.join('-')} style={{ display: 'grid', gridTemplateColumns: '1fr 100px 120px 120px 80px', gap: 8, padding: '8px 12px', background: row.is_active ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.15)', border: `1px solid ${dim2}`, borderTop: 'none', borderRadius: isLast ? '0 0 8px 8px' : 0, alignItems: 'start' }}>

@@ -28,6 +28,7 @@ import DynamicAttributeSection from '@/components/attributes/DynamicAttributeSec
 import type { Attribute, AttributeValues } from '@/components/types'
 
 import BrandLoader from '@/components/brand/BrandLoader'
+import { sortAttributeOptions } from '@/lib/sizes'
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface Category    { id: number; name: string; slug: string }
@@ -195,8 +196,8 @@ export default function BrandProductModal({ product, onClose, onSaved }: Props) 
       .then(r => r.json())
       .then(j => {
         const d = j.data ?? {}
-        setVariantAxes((d.variant_attributes ?? []).filter((a: Attribute) => a.options?.length > 0))
-        setInfoAxes(d.info_attributes ?? [])
+        setVariantAxes(sortAttributeOptions<Attribute>((d.variant_attributes ?? []).filter((a: Attribute) => a.options?.length > 0)))
+        setInfoAxes(sortAttributeOptions<Attribute>(d.info_attributes ?? []))
       })
       .catch(() => { setVariantAxes([]); setInfoAxes([]) })
       .finally(() => setAttrLoading(false))
