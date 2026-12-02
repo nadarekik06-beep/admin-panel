@@ -15,7 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  AlertTriangle,
+  Repeat, AlertTriangle,
   Tag,
   Shirt,
   Crown,
@@ -72,6 +72,7 @@ const navItems = [
   { href: '/payment-requests', label: 'Demandes de paiement', icon: Wallet },
 
   { href: '/complaints',          label: 'Complaints',   icon: AlertTriangle   },
+  { href: '/exchanges',           label: 'Exchanges',    icon: Repeat          },
   { href: '/reviews',         label: 'Reviews',      icon: Star          },  // ← ADD
   { href: '/vip-requests',  label: 'VIP Requests', icon: Crown         }, 
   { href: '/sponsoring',    label: 'Sponsoring',   icon: Megaphone     },

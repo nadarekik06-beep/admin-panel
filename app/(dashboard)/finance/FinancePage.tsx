@@ -587,6 +587,15 @@ export default function FinancePage() {
                       sub={`${overview.kpis.after_sale.count} parcel(s) · Intigo ${fmt(overview.kpis.after_sale.intigo_cost)} · from clients ${fmt(overview.kpis.after_sale.recovered_client)} · from sellers ${fmt(overview.kpis.after_sale.recovered_seller)}`
                         + ` · returns ${overview.kpis.after_sale.by_kind?.return?.count ?? 0}, exchanges ${overview.kpis.after_sale.by_kind?.exchange?.count ?? 0}, refused ${overview.kpis.after_sale.by_kind?.exchange_failed?.count ?? 0}`} />
                   )}
+                  {!!overview.kpis.after_sale?.exchange_difference?.count && (() => {
+                    const x = overview.kpis.after_sale.exchange_difference
+                    return <KpiCard label="Exchange Price Differences" value={fmt(x.collected)} color="#14b8a6" icon={TrendingUp}
+                      sub={`${x.count} exchange(s) · to sellers ${fmt(x.seller_credit)} · commission ${fmt(x.commission)} · delivery part ${fmt(x.delivery_part)}`} />
+                  })()}
+                  {Number(overview.kpis.pending_seller_credits ?? 0) > 0 && (
+                    <KpiCard label="Pending Seller Credits" value={fmt(overview.kpis.pending_seller_credits ?? 0)} color="#14b8a6" icon={DollarSign}
+                      sub="Exchange differences paid with each seller's next settlement" />
+                  )}
                   <KpiCard label="Orders"          value={String(overview.kpis.orders_count)}       color="#f59e0b" icon={Package}      />
                   {/* Paid click charges only; free plan credit is not revenue */}
                   <KpiCard label="Ad Revenue"      value={fmt(overview.kpis.ad_revenue ?? 0)} color="#22c55e" icon={TrendingUp}
@@ -963,7 +972,7 @@ export default function FinancePage() {
                             <td style={{ ...td(true), color: '#a78bfa', fontWeight: 800 }}>
                               {fmt(row.total_seller_payout)}
                               {Number(row.total_adjustments ?? 0) !== 0 && (
-                                <p style={{ margin: 0, fontSize: 10, color: '#ef4444', fontWeight: 700 }}>incl. {fmt(row.total_adjustments)} return debits</p>
+                                <p style={{ margin: 0, fontSize: 10, color: Number(row.total_adjustments) < 0 ? '#ef4444' : '#14b8a6', fontWeight: 700 }}>incl. {fmt(row.total_adjustments)} adjustments (returns / exchanges)</p>
                               )}
                             </td>
                             <td style={{ ...td(true), color: '#10b981', fontWeight: 700 }}>{fmt(row.total_platform_profit)}</td>

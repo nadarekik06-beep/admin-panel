@@ -56,6 +56,7 @@ interface OrderDetail extends Order {
     plan_used?:             string | null
     discount_amount?:       number | null   // share of the seller coupon
     net_total?:             number | null   // total − discount (commission base)
+    exchange?: { complaint_id: number; reference: string; stage: string; exchanged: boolean } | null
     item_status?: 'returned' | 'partially_returned' | null   // refunded returns
     is_returned?: boolean
     ordered_quantity?:  number   // as bought (quantity = kept)
@@ -689,6 +690,12 @@ function OrderItemRow({ item }: { item: any }) {
               background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.35)',
             }}>Sur commande — {item.product.preparation_days} j</span>
           ) : null}
+          {item.exchange && (
+            <a href={`/exchanges?id=${item.exchange.complaint_id}`} onClick={e => e.stopPropagation()} style={{
+              flexShrink: 0, fontSize: 9, fontWeight: 800, padding: '2px 7px', borderRadius: 999, textDecoration: 'none',
+              background: 'rgba(99,102,241,0.15)', color: '#818cf8', border: '1px solid rgba(99,102,241,0.35)',
+            }}>⇄ {item.exchange.exchanged ? 'Exchanged' : 'Exchange in progress'} · {item.exchange.reference}</a>
+          )}
           {item.item_status === 'returned' && (
             <span style={{
               flexShrink: 0, fontSize: 9, fontWeight: 800,
