@@ -110,7 +110,8 @@ function Drawer({ id, onClose, onChanged }: { id: number; onClose: () => void; o
   const [text, setText] = useState('')
   const [fee, setFee] = useState('')
   const [restock, setRestock] = useState(true)
-  const [share, setShare] = useState(false)
+  // Ticked for every new attachment: the seller ships with it, like a normal order's bordereau
+  const [share, setShare] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -230,7 +231,7 @@ function Drawer({ id, onClose, onChanged }: { id: number; onClose: () => void; o
               {a.upload_slip && (
                 <label style={{ ...btn(), display: 'inline-flex', alignItems: 'center' }}>
                   {e.has_slip ? 'Replace slip' : 'Attach Intigo slip'}
-                  <input type="file" accept="application/pdf,image/*" hidden onChange={ev => { const f = ev.target.files?.[0]; if (f) run(() => adminExchangeApi.uploadSlip(x.id, f, share)); ev.target.value = '' }} />
+                  <input type="file" accept="application/pdf,image/*" hidden onChange={ev => { const f = ev.target.files?.[0]; if (f) run(async () => { const r = await adminExchangeApi.uploadSlip(x.id, f, share); setShare(true); return r }); ev.target.value = '' }} />
                 </label>
               )}
             </div>
@@ -238,7 +239,7 @@ function Drawer({ id, onClose, onChanged }: { id: number; onClose: () => void; o
             {a.upload_slip && (
               <label style={{ ...small, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                 <input type="checkbox" checked={share} onChange={ev => setShare(ev.target.checked)} style={{ marginTop: 4 }} />
-                <span>Let the seller download the slip I attach. <b style={{ color: '#fbbf24' }}>A courier label shows the client&apos;s name, phone and address.</b> Unticked, the seller gets the exchange slip without client details.</span>
+                <span>Let the seller download the slip I attach (they are notified). <b style={{ color: '#fbbf24' }}>A courier label shows the client&apos;s name, phone and address.</b> Unticked, the seller gets the exchange slip without client details.</span>
               </label>
             )}
             {e.has_slip && <p style={small}>Attached slip: {e.slip_shared ? 'shared with the seller' : 'admin only'}.</p>}
