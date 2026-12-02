@@ -22,7 +22,7 @@ export interface ExchangeDetail extends ExchangeRow {
     seller_difference: string; commission_rate: string; commission_amount: string; seller_credit: string
     old_label: string; old_image_url: string | null; new_label: string; new_image_url: string | null; same_item: boolean
     new_preparation_days: number | null; parcel_size: string; seller_problem_note: string | null; credited_at: string | null
-    cod: number; seller_charge: number; stock_held: boolean; live_stock: number | null; has_slip: boolean
+    cod: number; seller_charge: number; stock_held: boolean; live_stock: number | null; has_slip: boolean; slip_shared: boolean
   }
   client_address: { name: string | null; phone: string | null; phone_secondary: string | null; address: string | null; delegation: string | null; postal_code: string | null; wilaya: string | null; notes: string | null }
   seller_pickup: { shop_name: string | null; contact: string | null; phone: string | null; address: string | null; city: string | null; postal_code: string | null; wilaya: string | null }
@@ -55,7 +55,7 @@ export const adminExchangeApi = {
   get: (id: number) => call<One>(api.get(`/admin/exchanges/${id}`)),
   step: (id: number, step: string, body: Record<string, unknown> = {}) => call<One>(api.patch(`/admin/exchanges/${id}/${step}`, body)),
   suggestions: (id: number, search: string, page = 1) => call<{ data: { same_product: SuggestionCard[]; others: { data: SuggestionCard[]; has_more: boolean } } }>(api.get(`/admin/exchanges/${id}/suggestions`, { params: { search: search || undefined, page } })),
-  uploadSlip: (id: number, file: File) => { const fd = new FormData(); fd.append('file', file); return call<One>(api.post(`/admin/exchanges/${id}/slip`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })) },
+  uploadSlip: (id: number, file: File, shareWithSeller: boolean) => { const fd = new FormData(); fd.append('file', file); fd.append('share_with_seller', shareWithSeller ? '1' : '0'); return call<One>(api.post(`/admin/exchanges/${id}/slip`, fd, { headers: { 'Content-Type': 'multipart/form-data' } })) },
   openSlip: async (id: number) => {
     const res = await api.get(`/admin/exchanges/${id}/slip`, { responseType: 'blob' })
     const url = URL.createObjectURL(res.data as Blob)
