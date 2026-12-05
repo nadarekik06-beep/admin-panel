@@ -1,5 +1,6 @@
 import type { Attribute } from '@/components/types'
 import type { EditorDocument, EditorPayload, ManifestItem } from '@/lib/api/productEditor'
+import { DEFAULT_PARCEL_SIZE } from '@/lib/deliverySettingsApi'
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
@@ -85,7 +86,7 @@ export function fromPayload(p: EditorPayload): EditorState {
     is_pack:           pr.is_pack,
     pack_quantity:     pr.pack_quantity != null ? String(pr.pack_quantity) : '',
     pack_contents:     pr.pack_contents ?? '',
-    parcel_size:       pr.parcel_size ?? 'S',
+    parcel_size:       pr.parcel_size ?? DEFAULT_PARCEL_SIZE,
     is_made_to_order:  !!pr.is_made_to_order,
     preparation_days:  pr.preparation_days != null ? String(pr.preparation_days) : '',
     gender:            (pr.gender_override ?? '') as '' | 'women' | 'men' | 'unisex' | 'kids',

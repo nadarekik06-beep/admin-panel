@@ -13,6 +13,7 @@ import type { ProductReview, ReviewHistoryEvent } from '@/types/productReview'
 import { AVAILABILITY_META, planStyle, formatDT } from '../../reviewUtils'
 import type { GalleryFilter } from './MediaGallery'
 import { sortBySize } from '@/lib/sizes'
+import { DEFAULT_PARCEL_SIZE } from '@/lib/deliverySettingsApi'
 
 type TabKey = 'variants' | 'specs' | 'description' | 'pricing' | 'shipping' | 'seller' | 'history'
 
@@ -342,7 +343,7 @@ function ShippingTab({ product }: { product: ProductReview }) {
       <Section title="Delivery">
         <KV label="Delivery for the client" value="Free (included in the displayed price)" strong />
         <KV label="Included in the price" value={formatDT(s.delivery_fee)} />
-        <KV label="Parcel size" value={s.parcel_size ? `${s.parcel_size} (${{ S: 'small', L: 'large', XL: 'extra large' }[s.parcel_size]})` : 'S'} strong />
+        <KV label="Parcel size" value={s.parcel_size ? `${s.parcel_size} (${{ S: 'small', L: 'large', XL: 'extra large' }[s.parcel_size]})` : DEFAULT_PARCEL_SIZE} strong />
         <KV
           label="Size confirmed"
           value={s.parcel_size_confirmed === false ? 'No: never chosen by the seller or an admin (check it)' : 'Yes'}

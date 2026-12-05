@@ -18,6 +18,7 @@ import { productsApi } from '@/lib/api/products'
 import { adminGenderMenuApi, type ProductGender } from '@/lib/api/genderMenu'
 import { PaginatedResponse } from '@/types'
 import { format } from 'date-fns'
+import { DEFAULT_PARCEL_SIZE } from '@/lib/deliverySettingsApi'
 
 import BrandLoader from '@/components/brand/BrandLoader'
 import { usePageLoading } from '@/components/brand/NavigationLoader'
@@ -231,7 +232,7 @@ export default function ProductsPage() {
                   title="The parcel size was never chosen by the seller or an admin (older products silently got S). It sets the delivery fee: open the product and set it."
                   className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider px-1.5 py-px rounded-full bg-[#f59e0b]/10 text-[#fbbf24] border border-[#f59e0b]/30"
                 >
-                  Size {row.parcel_size ?? 'S'} not confirmed
+                  Size {row.parcel_size ?? DEFAULT_PARCEL_SIZE} not confirmed
                 </span>
               )}
               {row.gender_missing && (

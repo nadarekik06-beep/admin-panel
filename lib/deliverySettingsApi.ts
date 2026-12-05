@@ -6,6 +6,8 @@ import api from './axios'
 export type PaymentMethodKey = 'cod' | 'card' | 'd17' | 'wallet'
 export type ParcelSize = 'S' | 'L' | 'XL'
 export const PARCEL_SIZES: ParcelSize[] = ['S', 'L', 'XL']
+/** Mirrors App\Support\ParcelSize::DEFAULT (backend). */
+export const DEFAULT_PARCEL_SIZE: ParcelSize = 'S'
 // Seller-offered free delivery no longer exists: delivery is included in every displayed price.
 export type SizeField = 'client_fee' | 'agency_cost' | 'return_fee'
 export const SIZE_FIELDS: SizeField[] = ['client_fee', 'agency_cost', 'return_fee']
