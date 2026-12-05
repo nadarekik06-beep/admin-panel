@@ -22,7 +22,7 @@ export interface ExchangeDetail extends ExchangeRow {
     seller_difference: string; commission_rate: string; commission_amount: string; seller_credit: string
     old_label: string; old_image_url: string | null; new_label: string; new_image_url: string | null; same_item: boolean
     new_preparation_days: number | null; parcel_size: string; seller_problem_note: string | null; credited_at: string | null
-    cod: number; seller_charge: number; stock_held: boolean; live_stock: number | null; has_slip: boolean; slip_shared: boolean
+    cod: number; seller_charge: number; stock_held: boolean; live_stock: number | null; replacement_made_to_order?: boolean; has_slip: boolean; slip_shared: boolean
   }
   client_address: { name: string | null; phone: string | null; phone_secondary: string | null; address: string | null; delegation: string | null; postal_code: string | null; wilaya: string | null; notes: string | null }
   seller_pickup: { shop_name: string | null; contact: string | null; phone: string | null; address: string | null; city: string | null; postal_code: string | null; wilaya: string | null }

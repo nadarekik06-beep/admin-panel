@@ -90,7 +90,9 @@ export default function VariantsEditor({ state, setState, axes, axesLoading, has
             {showColor && colorAxis && <th className="font-bold py-2 pr-2">{colorAxis.name}</th>}
             {otherAxes.map((a) => <th key={a.id} className="font-bold py-2 pr-2">{a.name}</th>)}
             <th className="font-bold py-2 pr-2 w-28">Price (TND)</th>
-            <th className="font-bold py-2 pr-2 w-24">Stock <span className="text-[#db142e]">*</span></th>
+            <th className="font-bold py-2 pr-2 w-24">Stock {state.is_made_to_order
+              ? <span className="normal-case font-normal">(optional)</span>
+              : <span className="text-[#db142e]">*</span>}</th>
             <th className="font-bold py-2 pr-2 w-32">SKU</th>
             <th className="font-bold py-2 pr-2 w-16">Active</th>
             <th className="font-bold py-2 w-28 text-right">Actions</th>
@@ -143,7 +145,8 @@ export default function VariantsEditor({ state, setState, axes, axesLoading, has
                   </td>
                   <td className="py-2 pr-2">
                     <input
-                      type="number" min={0} step={1} inputMode="numeric" value={row.stock} aria-label="Variant stock"
+                      type="number" min={0} step={1} inputMode="numeric" value={row.stock} aria-label={state.is_made_to_order ? 'Variant stock (optional for a made-to-order product)' : 'Variant stock'}
+                      placeholder={state.is_made_to_order ? '—' : undefined}
                       onChange={(e) => patchRow(row.key, { stock: e.target.value.replace(/[^\d]/g, '') })}
                       className={inputCls(!!errors[`variants.${index}.stock`])}
                     />

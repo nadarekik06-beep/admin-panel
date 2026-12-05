@@ -50,7 +50,10 @@ export function VariantStockList({ breakdown, compact = false }: { breakdown: St
     <div>
       <ul className={clsx(compact ? 'space-y-1' : 'space-y-1.5')}>
         {sortBySize(breakdown.variants, (row) => row.options.map((o) => ({ attribute: { slug: o.attribute }, value: o.value }))).map((v) => {
-          const st = STATE[v.state]
+          // A made-to-order variant with nothing on the shelf is orderable, not "In stock"
+          const st = breakdown.is_made_to_order && v.state === 'ok' && v.stock <= 0
+            ? { ...STATE.ok, label: 'Made to order', badge: 'bg-accent-orange/10 text-accent-orange border-accent-orange/25' }
+            : STATE[v.state]
           return (
             <li key={v.id} className={clsx('flex items-center gap-2.5 rounded-lg border border-border border-l-[3px]', compact ? 'px-2 py-1' : 'px-2.5 py-1.5', st.row)}>
               <Swatches v={v} size={compact ? 14 : 18} />
@@ -107,6 +110,7 @@ export function StockCell({ stock, breakdown }: { stock: number; breakdown?: Sto
       {total}
       {state === 'out' && <span className="text-xs">(Out)</span>}
       {state === 'low' && <span className="text-xs">(Low)</span>}
+      {breakdown?.is_made_to_order && <span className="text-xs text-accent-orange">(Made to order)</span>}
       {hasVariants && (
         <span className="inline-flex items-center gap-0.5 text-[10px] text-text-muted border border-border rounded px-1">
           <Layers size={10} /> {breakdown!.variants.length}

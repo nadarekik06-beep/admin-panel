@@ -543,7 +543,7 @@ export default function ProductEditorForm(props: ProductEditorFormProps) {
               <Field label="SKU" error={errors.sku} hint="Optional internal reference.">
                 <input value={state.sku} onChange={(e) => set('sku', e.target.value)} maxLength={100} className={inputCls(!!errors.sku)} />
               </Field>
-              <Field label="Stock" required error={errors.stock} hint={hasVariants ? <>Sum of the variants’ stock — edit it in <button type="button" className="text-[#f87171] hover:underline" onClick={() => setTab('variants')}>Variants</button>.</> : undefined}>
+              <Field label="Stock" required={!state.is_made_to_order} error={errors.stock} hint={hasVariants ? <>Sum of the variants’ stock — edit it in <button type="button" className="text-[#f87171] hover:underline" onClick={() => setTab('variants')}>Variants</button>.</> : state.is_made_to_order ? 'Optional for a made-to-order product.' : undefined}>
                 <input
                   type="number" min={0} step={1} inputMode="numeric"
                   value={hasVariants ? String(variantStock) : state.stock}

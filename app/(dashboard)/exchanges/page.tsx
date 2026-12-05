@@ -162,9 +162,13 @@ function Drawer({ id, onClose, onChanged }: { id: number; onClose: () => void; o
               <Item title="Delivered item" label={e.old_label} image={e.old_image_url} detail={`${dt(e.paid_unit_price)} paid × ${e.quantity}`} />
               <Item title={e.same_item ? 'Replacement (same item)' : 'Replacement'} label={e.new_label} image={e.new_image_url}
                 detail={`${dt(e.new_unit_price)} × ${e.quantity} · size ${e.parcel_size}${e.new_preparation_days ? ` · made to order (${e.new_preparation_days} days)` : ''}`} />
-              <p style={{ ...small, color: (e.live_stock ?? 0) < e.quantity && !e.stock_held ? '#f87171' : MUTED }}>
-                Live stock of the replacement: <b>{e.live_stock ?? '—'}</b>{e.stock_held ? ` · ${e.quantity} reserved for this exchange` : ''}
-              </p>
+              {e.replacement_made_to_order ? (
+                <p style={{ ...small, color: MUTED }}>Made-to-order replacement: it is produced for this exchange, no stock is needed or reserved.</p>
+              ) : (
+                <p style={{ ...small, color: (e.live_stock ?? 0) < e.quantity && !e.stock_held ? '#f87171' : MUTED }}>
+                  Live stock of the replacement: <b>{e.live_stock ?? '—'}</b>{e.stock_held ? ` · ${e.quantity} reserved for this exchange` : ''}
+                </p>
+              )}
             </div>
 
             <div style={card}>

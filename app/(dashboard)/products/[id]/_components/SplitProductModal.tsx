@@ -28,7 +28,9 @@ export default function SplitProductModal({ open, product, onClose, onDone }: {
     return product.media.images.filter((i) => (seen.has(i.url) ? false : (seen.add(i.url), true)))
   }, [product.media.images])
 
-  const fresh = (n: number): Group => ({ key: Date.now() + n, name: `${product.name} – model ${n}`, stock: '1', price: '', image_ids: [] })
+  // "Sur commande": the new products stay made to order, so their stock is optional
+  const madeToOrder = !!product.inventory.stock_breakdown?.is_made_to_order
+  const fresh = (n: number): Group => ({ key: Date.now() + n, name: `${product.name} – model ${n}`, stock: madeToOrder ? '' : '1', price: '', image_ids: [] })
   const [groups, setGroups]   = useState<Group[]>([])
   const [active, setActive]   = useState(0)
   const [move, setMove]       = useState(true)
@@ -55,7 +57,7 @@ export default function SplitProductModal({ open, product, onClose, onDone }: {
   const assigned = groups.reduce((n, g) => n + g.image_ids.length, 0)
   const problem =
     groups.some((g) => g.name.trim().length < 3) ? 'Give each new product a name (3+ characters).'
-    : groups.some((g) => !(parseInt(g.stock, 10) >= 1)) ? 'Each new product needs a stock of at least 1.'
+    : !madeToOrder && groups.some((g) => !(parseInt(g.stock, 10) >= 1)) ? 'Each new product needs a stock of at least 1.'
     : groups.some((g) => g.image_ids.length === 0) ? 'Pick at least one photo for each new product.'
     : move && assigned >= photos.length ? 'Keep at least one photo on the original product, or uncheck “Move the photos”.'
     : null
@@ -65,7 +67,7 @@ export default function SplitProductModal({ open, product, onClose, onDone }: {
     setBusy(true); setError(null)
     try {
       const res = await productEditorApi.split(product.id, groups.map((g) => ({
-        name: g.name.trim(), stock: parseInt(g.stock, 10), price: g.price.trim() ? Number(g.price) : null, image_ids: g.image_ids,
+        name: g.name.trim(), stock: parseInt(g.stock, 10) || 0, price: g.price.trim() ? Number(g.price) : null, image_ids: g.image_ids,
       })), move, publish)
       onDone(`${res.message} New: ${res.data.map((p) => `#${p.id}`).join(', ')}`)
     } catch (err) {
@@ -122,7 +124,7 @@ export default function SplitProductModal({ open, product, onClose, onDone }: {
             <div className="grid grid-cols-[1fr_80px_100px] gap-2">
               <input value={g.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Name of the new product"
                 className="px-2.5 py-1.5 rounded-md bg-bg-primary border border-border text-xs text-text-primary" />
-              <input value={g.stock} onChange={(e) => patch(i, { stock: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="Stock" title="Stock"
+              <input value={g.stock} onChange={(e) => patch(i, { stock: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder={madeToOrder ? 'Optional' : 'Stock'} title={madeToOrder ? 'Stock (optional for a made-to-order product)' : 'Stock'}
                 className="px-2.5 py-1.5 rounded-md bg-bg-primary border border-border text-xs text-text-primary" />
               <input value={g.price} onChange={(e) => patch(i, { price: e.target.value })} inputMode="decimal" placeholder={`${product.pricing.base_price} TND`} title="Price (empty = same price)"
                 className="px-2.5 py-1.5 rounded-md bg-bg-primary border border-border text-xs text-text-primary" />

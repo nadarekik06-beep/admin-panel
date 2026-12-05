@@ -250,8 +250,8 @@ export function validate(
     if (!short) e.short_description = `Add a short description (at least ${SHORT_DESCRIPTION_MIN} characters).`
     else if (PHONE_RE.test(short.replace(/(?<=\d)[\s.-]+(?=\d)/g, ''))) e.short_description = 'No phone numbers in the description.'
     else if (short.length < SHORT_DESCRIPTION_MIN) e.short_description = `At least ${SHORT_DESCRIPTION_MIN} characters (${short.length} now). Describe the item: material, color, use.`
-    if (s.variants.length === 0 && /^\d+$/.test(s.stock.trim()) && Number(s.stock) < 1) e.stock = 'Enter the real quantity available (at least 1).'
-    if (s.variants.length > 0 && s.variants.filter((v) => v.is_active).reduce((n, v) => n + (parseInt(v.stock, 10) || 0), 0) < 1) {
+    if (!s.is_made_to_order && s.variants.length === 0 && /^\d+$/.test(s.stock.trim()) && Number(s.stock) < 1) e.stock = 'Enter the real quantity available (at least 1).'
+    if (!s.is_made_to_order && s.variants.length > 0 && s.variants.filter((v) => v.is_active).reduce((n, v) => n + (parseInt(v.stock, 10) || 0), 0) < 1) {
       e.variants = 'The variants have 0 stock in total: enter the real quantities (at least 1).'
     }
     const anyImage = s.gallery.length > 0 || Object.values(s.colorImages).some((l) => l.length > 0)
@@ -269,7 +269,8 @@ export function validate(
 
   if (s.price.trim() === '' || isNaN(Number(s.price))) e.price = 'Enter a price.'
   else if (Number(s.price) <= 0) e.price = 'Price must be greater than 0.'
-  if (s.variants.length === 0 && (!/^\d+$/.test(s.stock.trim()))) e.stock = 'Stock must be a whole number ≥ 0.'
+  const stockOk = (value: string) => /^\d+$/.test(value.trim()) || (s.is_made_to_order && value.trim() === '')
+  if (s.variants.length === 0 && !stockOk(s.stock)) e.stock = 'Stock must be a whole number ≥ 0.'
   if (ctx.occasionsApply && s.occasions.length === 0) e.occasions = 'Select at least one season / occasion.'
   if (s.is_made_to_order && (!/^\d+$/.test(s.preparation_days.trim()) || Number(s.preparation_days) < 1 || Number(s.preparation_days) > 30)) {
     e.preparation_days = 'Enter a preparation time between 1 and 30 business days.'
@@ -297,7 +298,7 @@ export function validate(
     const combo = [...v.option_ids].sort((a, b) => a - b).join('-')
     if (combo && seen.has(combo)) e[`variants.${i}.option_ids`] = `Same options as variant #${(seen.get(combo) ?? 0) + 1}.`
     else seen.set(combo, i)
-    if (!/^\d+$/.test(v.stock.trim())) e[`variants.${i}.stock`] = 'Whole number ≥ 0.'
+    if (!stockOk(v.stock)) e[`variants.${i}.stock`] = 'Whole number ≥ 0.'
     if (v.price_override.trim() !== '' && !(Number(v.price_override) > 0)) e[`variants.${i}.price_override`] = 'Must be greater than 0.'
     if (v.sku.length > 100) e[`variants.${i}.sku`] = 'At most 100 characters.'
   })

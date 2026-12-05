@@ -66,7 +66,7 @@ export default function SummaryPanel({ product }: { product: ProductReview }) {
         <Row label="Stock">
           <span className="inline-flex items-center gap-2">
             <span className="tabular-nums">{inventory.total_stock} units</span>
-            <Badge variant={avail.badge}>{avail.label}</Badge>
+            <Badge variant={avail.badge}>{inventory.stock_breakdown?.is_made_to_order ? 'Made to order' : avail.label}</Badge>
           </span>
         </Row>
         {inventory.has_variants && (

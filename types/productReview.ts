@@ -244,6 +244,8 @@ export interface StockBreakdownVariant {
 
 /** Per-variant stock (App\Support\StockLevels::breakdown): total = active variants */
 export interface StockBreakdown {
+  /** "Sur commande": never low / out of stock */
+  is_made_to_order?: boolean
   has_variants: boolean
   total: number
   state: StockState
