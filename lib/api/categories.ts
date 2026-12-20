@@ -5,6 +5,11 @@ import api from '@/lib/axios'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+export interface ImagePreview {
+  custom_image_url: string | null
+  auto_image_url: string | null
+}
+
 export interface Category {
   id: number
   name: string
@@ -14,6 +19,8 @@ export interface Category {
   description: string | null
   icon: string | null
   image: string | null
+  /** Custom image (if any) and the automatic product photo, from the API */
+  image_preview?: ImagePreview
   is_active: boolean
   /** Femme / Homme switch in the storefront mega-menu (Mode & Vêtements) */
   is_gendered?: boolean
@@ -35,6 +42,8 @@ export interface Subcategory {
   name_fr: string | null
   slug: string
   icon: string | null
+  image?: string | null
+  image_preview?: ImagePreview
   is_active: boolean
   /** Returns policy: null = inherits the category, true = changed-mind returns blocked, false = explicit exception */
   no_changed_mind_return?: boolean | null
@@ -144,11 +153,32 @@ export const adminCategoriesApi = {
 
   delete: (id: number) =>
     api.delete<{ success: boolean; message: string }>(`/admin/categories/${id}`),
+
+  /** Optional custom tile photo; leave empty for the automatic product photo */
+  uploadImage: (id: number, file: File) => {
+    const fd = new FormData()
+    fd.append('image', file)
+    return api.post<{ success: boolean; data: ImagePreview }>(`/admin/categories/${id}/image`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  deleteImage: (id: number) =>
+    api.delete<{ success: boolean; data: ImagePreview }>(`/admin/categories/${id}/image`),
 }
 
 // ─── Subcategory API ──────────────────────────────────────────────────────────
 
 export const adminSubcategoriesApi = {
+  uploadImage: (id: number, file: File) => {
+    const fd = new FormData()
+    fd.append('image', file)
+    return api.post<{ success: boolean; data: ImagePreview }>(`/admin/subcategories/${id}/image`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  deleteImage: (id: number) =>
+    api.delete<{ success: boolean; data: ImagePreview }>(`/admin/subcategories/${id}/image`),
+
   getAll: (params?: { category_id?: number; search?: string }) =>
     api.get<{ success: boolean; data: Subcategory[] }>('/admin/subcategories', { params }),
 

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import {
   adminCategoriesApi, adminSubcategoriesApi, adminAttributesApi,
-  type Category, type Subcategory, type SubcategoryAttribute,
+  type Category, type Subcategory, type SubcategoryAttribute, type ImagePreview,
   type Attribute, type AttributeOption,
   type CategoryPayload, type SubcategoryPayload,
   type AttributePayload, type AttributeOptionPayload,
@@ -86,6 +86,55 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 
 const inputCls = "w-full bg-bg-primary border border-border rounded-xl px-3 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-red transition-colors font-[inherit]"
 
+// ─── Optional custom tile photo ───────────────────────────────────────────────
+// Empty = the storefront uses the photo of the best-selling product automatically.
+
+function CustomImageField({ initial, upload, remove, hint, onChanged }: {
+  onChanged?: () => void
+  initial?: ImagePreview
+  upload: (file: File) => Promise<{ data: { data: ImagePreview } }>
+  remove: () => Promise<{ data: { data: ImagePreview } }>
+  hint: string
+}) {
+  const [preview, setPreview] = useState<ImagePreview>(initial ?? { custom_image_url: null, auto_image_url: null })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const run = async (fn: () => Promise<{ data: { data: ImagePreview } }>) => {
+    setBusy(true); setError('')
+    try { setPreview((await fn()).data.data); onChanged?.() }
+    catch (err: any) { setError(err?.response?.data?.message ?? 'Failed.') }
+    finally { setBusy(false) }
+  }
+  const shown = preview.custom_image_url ?? preview.auto_image_url
+
+  return (
+    <Field label="Custom image — leave empty for automatic" error={error}>
+      <div className="flex items-center gap-3">
+        <div className="w-16 h-16 rounded-xl border border-border bg-bg-primary overflow-hidden flex items-center justify-center shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {shown ? <img src={shown} alt="" className="w-full h-full object-cover" /> : <span className="text-[10px] text-text-muted text-center px-1">No product yet</span>}
+        </div>
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <span className="text-[11px] text-text-muted">{preview.custom_image_url ? 'Custom image in use' : preview.auto_image_url ? 'Automatic (best-selling product)' : 'Automatic (no product photo yet)'}</span>
+          <div className="flex gap-2">
+            <label className={`px-3 py-1.5 rounded-lg border border-border text-xs font-semibold cursor-pointer hover:bg-bg-hover ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
+              Upload
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={busy}
+                onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(() => upload(f)) }} />
+            </label>
+            {preview.custom_image_url && (
+              <button type="button" disabled={busy} onClick={() => run(remove)}
+                className="px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-accent-red hover:bg-accent-red/10 disabled:opacity-60">Remove</button>
+            )}
+          </div>
+        </div>
+      </div>
+      <p className="text-[10px] text-text-muted mt-1.5">{hint}</p>
+    </Field>
+  )
+}
+
 // ─── Category Form Modal ──────────────────────────────────────────────────────
 
 function CategoryFormModal({ initial, onClose, onSaved }: {
@@ -126,6 +175,11 @@ function CategoryFormModal({ initial, onClose, onSaved }: {
           <Field label="Icon (emoji)"><input value={form.icon ?? ''} onChange={e => set('icon', e.target.value)} placeholder="🛍️" className={inputCls} /></Field>
           <Field label="Display Order"><input type="number" min={0} value={form.order ?? 0} onChange={e => set('order', parseInt(e.target.value) || 0)} className={inputCls} /></Field>
         </div>
+        {isEdit && (
+          <CustomImageField initial={initial?.image_preview}
+            upload={f => adminCategoriesApi.uploadImage(initial!.id, f)} remove={() => adminCategoriesApi.deleteImage(initial!.id)} onChanged={onSaved}
+            hint="Shown on the storefront Categories page and home tiles. Not required: without it, the photo of the category's best-selling product is used." />
+        )}
         <Field label="Status">
           <div className="flex gap-2">
             {([true, false] as const).map(v => (
@@ -224,6 +278,11 @@ function SubcategoryFormModal({ initial, categories, defaultCategoryId, onClose,
           <Field label="Icon (emoji)"><input value={form.icon ?? ''} onChange={e => set('icon', e.target.value)} placeholder="📱" className={inputCls} /></Field>
           <Field label="Display Order"><input type="number" min={0} value={form.order ?? 0} onChange={e => set('order', parseInt(e.target.value) || 0)} className={inputCls} /></Field>
         </div>
+        {isEdit && (
+          <CustomImageField initial={initial?.image_preview}
+            upload={f => adminSubcategoriesApi.uploadImage(initial!.id, f)} remove={() => adminSubcategoriesApi.deleteImage(initial!.id)} onChanged={onSaved}
+            hint="Not required. Femme / Homme photos uploaded in Gender menu still take priority; without any photo, the best-selling product's photo is used." />
+        )}
         <Field label="Status">
           <div className="flex gap-2">
             {([true, false] as const).map(v => (
