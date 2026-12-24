@@ -48,6 +48,9 @@ const typed = (v: string) => v.replace(/[^\d.,]/g, '').match(/^\d*([.,]\d{0,3})?
 const sent = (v: string) => v.trim().replace(',', '.').replace(/\.$/, '')
 const shown = (v: string | undefined) => (v ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 
+/** Quantities an offer can cover; 2 and 3 are always on screen. */
+const QUANTITIES = [2, 3, 4, 5, 6, 7]
+
 type Errors = Record<string, string>
 const errorsOf = (err: any): Errors => {
   const list = Object.entries<string[]>(err?.response?.data?.errors ?? {})
@@ -63,9 +66,13 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
   const product = products.find(p => p.id === chosen) ?? null
 
   const [data, setData] = useState<FormData | null>(null)
-  const [totals, setTotals] = useState<Record<number, string>>({ 2: '', 3: '', 4: '' })
+  const [totals, setTotals] = useState<Record<number, string>>({})
+  // Lines added under 2 and 3 (an existing offer's lines are there already)
+  const [added, setAdded] = useState<number[]>(() => (offer?.tiers ?? []).map(x => x.quantity).filter(q => q > 3))
   const [percent, setPercent] = useState(offer?.preset === 'second_discount' ? String(offer.tiers[0]?.value ?? '') : '')
-  const [sameParcel, setSameParcel] = useState(!offer?.tiers.some(x => x.parcel_size))
+  // null = not answered: "yes" is assumed for 2 and 3 pieces only
+  const [parcelAnswer, setParcelAnswer] = useState<boolean | null>(
+    offer?.tiers.some(x => x.parcel_size) ? false : offer?.tiers.some(x => x.quantity > 3) ? true : null)
   const [sizes, setSizes] = useState<Record<number, string>>(() => Object.fromEntries(
     (offer?.tiers ?? []).map(x => [x.quantity, x.parcel_size ?? ''])))
   const [startsAt, setStartsAt] = useState(tunisLocal(offer?.starts_at))
@@ -80,7 +87,7 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
       .then(r => {
         if (stale) return
         setData(r.data.data)
-        setTotals(Object.fromEntries([2, 3, 4].map(q => [q, shown(r.data.data.current[q])])))
+        setTotals(Object.fromEntries(QUANTITIES.map(q => [q, shown(r.data.data.current[q])])))
       })
       .catch(err => { if (!stale) setLoadError(Object.values(errorsOf(err))[0]) })
     return () => { stale = true }
@@ -89,16 +96,19 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
 
   // An old percentage offer stays one until a price is really changed
   const untouched = !!offer && offer.preset !== 'quantity_price' && !!data
-    && [2, 3, 4].every(q => sent(totals[q] ?? '') === sent(shown(data.current[q])))
+    && QUANTITIES.every(q => sent(totals[q] ?? '') === sent(shown(data.current[q])))
   let shape: { preset: Preset; percent?: number; quantities: number[] } | null = null
   if (data?.prices_differ) {
     if (percent) shape = { preset: 'second_discount', percent: Number(percent), quantities: [2] }
     else if (offer?.preset === 'third_free') shape = { preset: 'third_free', quantities: [3] }
   } else if (data) {
-    const filled = [2, 3, 4].filter(q => sent(totals[q] ?? ''))
+    const filled = QUANTITIES.filter(q => sent(totals[q] ?? ''))
     if (untouched) shape = { preset: offer!.preset, ...(offer!.preset === 'second_discount' ? { percent: offer!.tiers[0].value } : {}), quantities: offer!.tiers.map(x => x.quantity) }
     else if (filled.length) shape = { preset: 'quantity_price', quantities: filled }
   }
+  // From 4 pieces the parcel is often bigger: the answer must be given
+  const askParcel = !!data && data.bigger_sizes.length > 0
+  const sameParcel = parcelAnswer ?? ((shape?.quantities ?? []).some(q => q > 3) ? null : true)
   const body = !seller || !chosen || !shape ? null : {
     seller_id: seller.id,
     product_id: chosen,
@@ -107,7 +117,7 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
     tiers: shape.quantities.map(q => ({
       quantity: q,
       ...(shape!.preset === 'quantity_price' ? { value: sent(totals[q]) } : {}),
-      ...(!sameParcel && sizes[q] ? { parcel_size: sizes[q] } : {}),
+      ...(sameParcel === false && sizes[q] ? { parcel_size: sizes[q] } : {}),
     })),
     starts_at: (dated && startsAt) || null,
     ends_at: (dated && endsAt) || null,
@@ -131,7 +141,8 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
   }, [key])
 
   const results = (rows ?? []).filter(r => r.quantity > 1)
-  const canPublish = !!body && !!rows && results.some(r => !r.hidden) && !saving
+  const unanswered = askParcel && sameParcel === null
+  const canPublish = !!body && !!rows && !unanswered && results.some(r => !r.hidden) && !saving
   const save = async () => {
     if (!body) return
     setSaving(true)
@@ -144,14 +155,20 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
     }
   }
 
-  const placed = ['tiers.2', 'tiers.3', 'tiers.4', 'percent', 'ends_at']
+  const placed = [...QUANTITIES.map(q => `tiers.${q}`), 'percent', 'ends_at']
+  const priceRows = [...new Set([2, 3, ...added])].sort((a, b) => a - b)
+  const nextQuantity = QUANTITIES.find(q => !priceRows.includes(q))
+  const removeRow = (q: number) => {
+    setAdded(list => list.filter(x => x !== q))
+    setTotals(v => ({ ...v, [q]: '' }))
+  }
   const otherError = loadError || Object.entries(errors).find(([k]) => !placed.includes(k))?.[1] || ''
   const fieldError = (k: string) => errors[k]
     ? <p role="alert" style={{ margin: 0, color: '#f87171', fontSize: 13, fontWeight: 700 }}>{errors[k]}</p> : null
 
   const heading: React.CSSProperties = { margin: 0, fontSize: 13, fontWeight: 800, color: '#f1f5f9' }
   const hintText: React.CSSProperties = { margin: 0, fontSize: 12, color: '#94a3b8', lineHeight: 1.45 }
-  const big: React.CSSProperties = { ...input, width: 150, fontSize: 18, fontWeight: 800, minHeight: 46 }
+  const big: React.CSSProperties = { ...input, width: 150, minWidth: 0, fontSize: 18, fontWeight: 800, minHeight: 46 }
   const choice = (on: boolean): React.CSSProperties => ({
     ...button, minHeight: 40, fontSize: 13,
     ...(on ? { borderColor: '#db142e', background: 'rgba(219,20,46,0.18)', color: '#fff' } : {}),
@@ -182,7 +199,7 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
           {!offer && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <p style={heading}>Seller</p>
-              <SellerPicker value={seller} onChange={s => { setSeller(s); setChosen(null); setPercent(''); setSizes({}) }} />
+              <SellerPicker value={seller} onChange={s => { setSeller(s); setChosen(null); setPercent(''); setSizes({}); setAdded([]) }} />
             </div>
           )}
 
@@ -193,7 +210,7 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
                 <p style={heading}>{product?.name ?? offer?.product?.name}</p>
                 <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>{offer ? `${offer.seller.name} · ` : ''}{data ? fmtDT(Number(data.unit_price)) : ''}</p>
               </div>
-              {!offer && <button type="button" style={link} onClick={() => { setChosen(null); setPercent(''); setSizes({}) }}>Change</button>}
+              {!offer && <button type="button" style={link} onClick={() => { setChosen(null); setPercent(''); setSizes({}); setAdded([]) }}>Change</button>}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -216,18 +233,25 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
                 <span style={{ ...heading, width: 70 }}>1 piece</span>
                 <span style={{ fontSize: 15, fontWeight: 800, color: '#94a3b8' }}>{fmtDT(Number(data.unit_price))} <span style={{ fontSize: 11 }}>(normal price)</span></span>
               </div>
-              {[2, 3, ...(data.current[4] ? [4] : [])].map(q => (
+              {priceRows.map(q => (
                 <div key={q} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <span style={{ ...heading, width: 70 }}>{q} pieces</span>
+                    <span style={{ ...heading, width: 70, flexShrink: 0 }}>{q} pieces</span>
                     <input inputMode="decimal" autoComplete="off" value={totals[q] ?? ''} onChange={e => setTotals(v => ({ ...v, [q]: typed(e.target.value) }))}
                       style={{ ...big, borderColor: errors[`tiers.${q}`] ? '#f87171' : 'rgba(255,255,255,0.12)' }} />
                     <span style={{ color: '#94a3b8', fontWeight: 800 }}>DT</span>
+                    {q > 3 && (
+                      <button type="button" onClick={() => removeRow(q)} aria-label={`Remove ${q} pieces`} title={`Remove ${q} pieces`}
+                        style={{ ...button, marginLeft: 'auto', padding: 8, flexShrink: 0 }}><X size={14} /></button>
+                    )}
                   </label>
                   {fieldError(`tiers.${q}`)}
                 </div>
               ))}
-              <p style={hintText}>Total price before delivery. Fill in 2 pieces, 3 pieces, or both.</p>
+              {nextQuantity && (
+                <button type="button" onClick={() => setAdded(list => [...list, nextQuantity])} style={{ ...choice(false), borderStyle: 'dashed', justifyContent: 'center' }}>+ Add a quantity</button>
+              )}
+              <p style={hintText}>Total price before delivery. Fill in at least one quantity.</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" style={choice(false)} onClick={() => setTotals(v => ({ ...v, 2: shown(data.shortcuts[2]) }))}>2nd at -50%</button>
                 <button type="button" style={choice(false)} onClick={() => setTotals(v => ({ ...v, 3: shown(data.shortcuts[3]) }))}>3rd free</button>
@@ -252,10 +276,11 @@ export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow
               <p style={heading}>Do the pieces fit in the same parcel?</p>
               <div style={{ display: 'flex', gap: 8 }}>
                 {[true, false].map(yes => (
-                  <button key={String(yes)} type="button" aria-pressed={sameParcel === yes} style={choice(sameParcel === yes)} onClick={() => setSameParcel(yes)}>{yes ? 'Yes' : 'No'}</button>
+                  <button key={String(yes)} type="button" aria-pressed={sameParcel === yes} style={choice(sameParcel === yes)} onClick={() => setParcelAnswer(yes)}>{yes ? 'Yes' : 'No'}</button>
                 ))}
               </div>
-              {!sameParcel && (shape?.quantities ?? []).map(q => (
+              {unanswered && <p role="status" style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: '#f59e0b' }}>Answer this question to publish.</p>}
+              {sameParcel === false && (shape?.quantities ?? []).map(q => (
                 <div key={q} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ ...heading, width: 70 }}>{q} pieces</span>
                   {['', ...data.bigger_sizes].map(s => (
