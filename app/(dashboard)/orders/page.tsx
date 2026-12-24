@@ -55,6 +55,7 @@ interface OrderDetail extends Order {
     seller_amount?:         number | null
     plan_used?:             string | null
     discount_amount?:       number | null   // share of the seller coupon
+    offer_discount_amount?: number | string | null // quantity offer, already off total
     net_total?:             number | null   // total − discount (commission base)
     exchange?: { complaint_id: number; reference: string; stage: string; exchanged: boolean } | null
     item_status?: 'returned' | 'partially_returned' | null   // refunded returns
@@ -759,6 +760,14 @@ function OrderItemRow({ item }: { item: any }) {
                 background: 'rgba(148,163,184,0.12)', color: '#94a3b8', border: '1px solid rgba(148,163,184,0.25)',
               }}>
                 source unknown
+              </span>
+            )}
+            {Number(item.offer_discount_amount) > 0 && (
+              <span style={{
+                fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 4,
+                background: 'rgba(25,143,65,0.12)', color: '#198f41', border: '1px solid rgba(25,143,65,0.25)',
+              }}>
+                Quantity offer −{Number(item.offer_discount_amount).toFixed(3)} DT
               </span>
             )}
             {discountAmt > 0 && (
