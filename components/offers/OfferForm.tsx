@@ -1,10 +1,15 @@
 'use client'
 
-/** Create or edit a quantity offer for a seller. Amounts are the server preview's, the same the seller sees. */
+/**
+ * Create or edit a quantity offer for a seller, on one short screen. Every
+ * amount shown comes from the server, including the shortcut prices: the same
+ * figures the seller sees.
+ */
 
 import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import api from '@/lib/axios'
-import { Modal, Label, SellerPicker, useSellerProducts, fmtDT, apiErrorText, input, button, primary, type Seller } from './shared'
+import { SellerPicker, useSellerProducts, fmtDT, input, button, primary, type Seller } from './shared'
 
 export type Preset = 'second_discount' | 'third_free' | 'quantity_price'
 
@@ -23,152 +28,278 @@ export interface OfferRow {
   seller: { id: number; name: string }
 }
 
-interface PreviewRow {
-  quantity: number; total: number; products_total: number; commission: number; you_receive: number; savings: number; hidden: boolean
+interface FormData {
+  unit_price: string
+  prices_differ: boolean
+  shortcuts: Record<number, string>
+  current: Record<number, string>
+  bigger_sizes: string[]
 }
 
-const SIZES = ['S', 'L', 'XL']
+interface PreviewRow {
+  quantity: number; client_pays: number; commission: number; you_receive: number; hidden: boolean
+}
+
 const tunisLocal = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Tunis', dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)).replace(' ', 'T') : ''
+
+/** Digits and one decimal separator (comma or point), 3 decimals at most. */
+const typed = (v: string) => v.replace(/[^\d.,]/g, '').match(/^\d*([.,]\d{0,3})?/)?.[0] ?? ''
+const sent = (v: string) => v.trim().replace(',', '.').replace(/\.$/, '')
+const shown = (v: string | undefined) => (v ?? '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+
+type Errors = Record<string, string>
+const errorsOf = (err: any): Errors => {
+  const list = Object.entries<string[]>(err?.response?.data?.errors ?? {})
+  return list.length ? Object.fromEntries(list.map(([k, v]) => [k, v[0]]))
+    : { form: err?.response?.data?.message ?? err?.message ?? 'Request failed' }
+}
 
 export default function OfferForm({ offer, onClose, onSaved }: { offer: OfferRow | null; onClose: () => void; onSaved: () => void }) {
   const [seller, setSeller] = useState<Seller | null>(offer ? offer.seller : null)
   const products = useSellerProducts(seller?.id ?? null)
-  const [productId, setProductId] = useState<number>(offer?.product?.id ?? 0)
-  const product = products.find(p => p.id === productId)
+  const [chosen, setChosen] = useState<number | null>(offer?.product?.id ?? null)
+  const [search, setSearch] = useState('')
+  const product = products.find(p => p.id === chosen) ?? null
 
-  const tierOf = (q: number) => offer?.tiers.find(t => t.quantity === q)
-  const [preset, setPreset] = useState<Preset>(offer?.preset ?? 'second_discount')
-  const [percent, setPercent] = useState(offer?.preset === 'second_discount' ? String(offer.tiers[0]?.value ?? 50) : '50')
-  const [totals, setTotals] = useState<Record<number, string>>(() => Object.fromEntries(
-    [2, 3, 4].map(q => [q, offer?.preset === 'quantity_price' && tierOf(q) ? String(tierOf(q)!.value) : ''])))
-  const [sizes, setSizes] = useState<Record<number, string>>(() => Object.fromEntries([2, 3, 4].map(q => [q, tierOf(q)?.parcel_size ?? ''])))
+  const [data, setData] = useState<FormData | null>(null)
+  const [totals, setTotals] = useState<Record<number, string>>({ 2: '', 3: '', 4: '' })
+  const [percent, setPercent] = useState(offer?.preset === 'second_discount' ? String(offer.tiers[0]?.value ?? '') : '')
+  const [sameParcel, setSameParcel] = useState(!offer?.tiers.some(x => x.parcel_size))
+  const [sizes, setSizes] = useState<Record<number, string>>(() => Object.fromEntries(
+    (offer?.tiers ?? []).map(x => [x.quantity, x.parcel_size ?? ''])))
   const [startsAt, setStartsAt] = useState(tunisLocal(offer?.starts_at))
   const [endsAt, setEndsAt] = useState(tunisLocal(offer?.ends_at))
-  const [isActive, setIsActive] = useState(offer?.is_active ?? true)
+  const [dated, setDated] = useState(!!(offer?.starts_at || offer?.ends_at))
+  const [loadError, setLoadError] = useState('')
+  useEffect(() => {
+    setData(null); setLoadError('')
+    if (!seller || !chosen) return
+    let stale = false
+    api.post('/admin/offers/form', { seller_id: seller.id, product_id: chosen, ...(offer ? { offer_id: offer.id } : {}) })
+      .then(r => {
+        if (stale) return
+        setData(r.data.data)
+        setTotals(Object.fromEntries([2, 3, 4].map(q => [q, shown(r.data.data.current[q])])))
+      })
+      .catch(err => { if (!stale) setLoadError(Object.values(errorsOf(err))[0]) })
+    return () => { stale = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seller?.id, chosen])
 
-  const quantities = preset === 'second_discount' ? [2] : preset === 'third_free' ? [3] : [2, 3, 4].filter(q => totals[q]?.trim())
-  const body = seller && productId && quantities.length ? {
+  // An old percentage offer stays one until a price is really changed
+  const untouched = !!offer && offer.preset !== 'quantity_price' && !!data
+    && [2, 3, 4].every(q => sent(totals[q] ?? '') === sent(shown(data.current[q])))
+  let shape: { preset: Preset; percent?: number; quantities: number[] } | null = null
+  if (data?.prices_differ) {
+    if (percent) shape = { preset: 'second_discount', percent: Number(percent), quantities: [2] }
+    else if (offer?.preset === 'third_free') shape = { preset: 'third_free', quantities: [3] }
+  } else if (data) {
+    const filled = [2, 3, 4].filter(q => sent(totals[q] ?? ''))
+    if (untouched) shape = { preset: offer!.preset, ...(offer!.preset === 'second_discount' ? { percent: offer!.tiers[0].value } : {}), quantities: offer!.tiers.map(x => x.quantity) }
+    else if (filled.length) shape = { preset: 'quantity_price', quantities: filled }
+  }
+  const body = !seller || !chosen || !shape ? null : {
     seller_id: seller.id,
-    product_id: productId,
-    preset,
-    ...(preset === 'second_discount' ? { percent: Number(percent) } : {}),
-    tiers: quantities.map(q => ({
+    product_id: chosen,
+    preset: shape.preset,
+    ...(shape.percent !== undefined ? { percent: shape.percent } : {}),
+    tiers: shape.quantities.map(q => ({
       quantity: q,
-      ...(preset === 'quantity_price' ? { value: totals[q].trim() } : {}),
-      ...(sizes[q] ? { parcel_size: sizes[q] } : {}),
+      ...(shape!.preset === 'quantity_price' ? { value: sent(totals[q]) } : {}),
+      ...(!sameParcel && sizes[q] ? { parcel_size: sizes[q] } : {}),
     })),
-    starts_at: startsAt || null,
-    ends_at: endsAt || null,
-    is_active: isActive,
-  } : null
+    starts_at: (dated && startsAt) || null,
+    ends_at: (dated && endsAt) || null,
+  }
 
   const [rows, setRows] = useState<PreviewRow[] | null>(null)
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
-  const key = body ? JSON.stringify([body.seller_id, body.product_id, body.preset, body.percent, body.tiers]) : ''
+  const key = body ? JSON.stringify(body) : ''
   useEffect(() => {
-    setRows(null); setError('')
+    setRows(null); setErrors({})
     if (!body) return
     let stale = false
     const timer = setTimeout(() => {
       api.post('/admin/offers/preview', body)
         .then(r => { if (!stale) setRows(r.data.data) })
-        .catch(err => { if (!stale) setError(apiErrorText(err)) })
+        .catch(err => { if (!stale) setErrors(errorsOf(err)) })
     }, 350)
     return () => { stale = true; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
+  const results = (rows ?? []).filter(r => r.quantity > 1)
+  const canPublish = !!body && !!rows && results.some(r => !r.hidden) && !saving
   const save = async () => {
     if (!body) return
-    setSaving(true); setError('')
+    setSaving(true)
     try {
       if (offer) await api.put(`/admin/offers/${offer.id}`, body)
       else await api.post('/admin/offers', body)
       onSaved()
     } catch (err) {
-      setError(apiErrorText(err)); setSaving(false)
+      setErrors(errorsOf(err)); setSaving(false)
     }
   }
 
-  const bigger = SIZES.slice(SIZES.indexOf(product?.parcel_size || 'S') + 1)
+  const placed = ['tiers.2', 'tiers.3', 'tiers.4', 'percent', 'ends_at']
+  const otherError = loadError || Object.entries(errors).find(([k]) => !placed.includes(k))?.[1] || ''
+  const fieldError = (k: string) => errors[k]
+    ? <p role="alert" style={{ margin: 0, color: '#f87171', fontSize: 13, fontWeight: 700 }}>{errors[k]}</p> : null
+
+  const heading: React.CSSProperties = { margin: 0, fontSize: 13, fontWeight: 800, color: '#f1f5f9' }
+  const hintText: React.CSSProperties = { margin: 0, fontSize: 12, color: '#94a3b8', lineHeight: 1.45 }
+  const big: React.CSSProperties = { ...input, width: 150, fontSize: 18, fontWeight: 800, minHeight: 46 }
+  const choice = (on: boolean): React.CSSProperties => ({
+    ...button, minHeight: 40, fontSize: 13,
+    ...(on ? { borderColor: '#db142e', background: 'rgba(219,20,46,0.18)', color: '#fff' } : {}),
+  })
+  const link: React.CSSProperties = {
+    alignSelf: 'flex-start', background: 'none', border: 'none', padding: '6px 0', cursor: 'pointer',
+    color: '#94a3b8', fontSize: 12.5, fontWeight: 700, textDecoration: 'underline',
+  }
+  const thumb = (src: string | null | undefined) => (
+    <div style={{ width: 48, height: 48, flexShrink: 0, borderRadius: 9, background: '#0d1117', overflow: 'hidden' }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src && <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />}
+    </div>
+  )
+
+  const listed = products.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const title = offer ? 'Edit quantity offer' : 'New quantity offer'
 
   return (
-    <Modal title={offer ? 'Edit quantity offer' : 'New quantity offer for a seller'} onClose={onClose}>
-      {offer ? <p style={{ margin: 0, color: '#cbd5e1', fontSize: 13 }}><strong>{offer.seller.name}</strong> · {offer.product?.name}</p> : (
-        <>
-          <Label text="Seller"><SellerPicker value={seller} onChange={s => { setSeller(s); setProductId(0) }} /></Label>
-          {seller && (
-            <Label text="Product">
-              <select value={productId} onChange={e => setProductId(Number(e.target.value))} style={input}>
-                <option value={0}>Choose a product…</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.name} — {fmtDT(p.price)}</option>)}
-              </select>
-            </Label>
-          )}
-        </>
-      )}
-
-      <Label text="Offer">
-        <select value={preset} onChange={e => setPreset(e.target.value as Preset)} style={input}>
-          <option value="second_discount">2nd item at -X%</option>
-          <option value="third_free">Buy 2, get the 3rd free</option>
-          <option value="quantity_price">Price by quantity</option>
-        </select>
-      </Label>
-      {preset === 'second_discount' && (
-        <Label text="Discount on the 2nd piece (%)">
-          <input value={percent} inputMode="numeric" onChange={e => setPercent(e.target.value.replace(/[^\d]/g, '').slice(0, 2))} style={input} />
-        </Label>
-      )}
-      {preset === 'quantity_price' && [2, 3, 4].map(q => (
-        <Label key={q} text={`Total price for ${q} pieces (DT)${q > 2 ? ' — optional' : ''}`}>
-          <input value={totals[q]} inputMode="decimal" onChange={e => setTotals(v => ({ ...v, [q]: e.target.value.replace(',', '.') }))} style={input} />
-        </Label>
-      ))}
-      {bigger.length > 0 && quantities.map(q => (
-        <Label key={q} text={`Parcel for ${q} pieces`}>
-          <select value={sizes[q] ?? ''} onChange={e => setSizes(s => ({ ...s, [q]: e.target.value }))} style={input}>
-            <option value="">Same parcel as the product</option>
-            {bigger.map(s => <option key={s} value={s}>Bigger parcel: size {s}</option>)}
-          </select>
-        </Label>
-      ))}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        <Label text="Starts (Tunis, optional)"><input type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={input} /></Label>
-        <Label text="Ends (Tunis, optional)"><input type="datetime-local" value={endsAt} onChange={e => setEndsAt(e.target.value)} style={input} /></Label>
-      </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#f1f5f9', fontSize: 13, fontWeight: 700 }}>
-        <input type="checkbox" checked={isActive} onChange={e => setIsActive(e.target.checked)} /> Offer switched on
-      </label>
-
-      {rows && (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, color: '#cbd5e1' }}>
-            <thead>
-              <tr style={{ textAlign: 'right', color: '#64748b' }}>
-                <th style={{ textAlign: 'left', padding: 6 }}>Pieces</th><th>Buyer pays</th><th>Products after discount</th><th>Commission</th><th>Seller receives</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.quantity} style={{ textAlign: 'right', borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-                  <td style={{ textAlign: 'left', padding: 6 }}>{r.quantity}{r.hidden ? ' (hidden: not cheaper)' : ''}</td>
-                  <td>{fmtDT(r.total)}</td><td>{fmtDT(r.products_total)}</td><td>{fmtDT(r.commission)}</td><td><strong>{fmtDT(r.you_receive)}</strong></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
+      <div role="dialog" aria-modal="true" aria-label={title} style={{ width: '100%', maxWidth: 500, maxHeight: '100%', display: 'flex', flexDirection: 'column', background: '#161b27', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16, boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 900, color: '#f1f5f9' }}>{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" style={{ ...button, padding: 8 }}><X size={15} /></button>
         </div>
-      )}
-      {error && <p role="alert" style={{ margin: 0, color: '#f87171', fontSize: 13, fontWeight: 700 }}>{error}</p>}
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button type="button" onClick={onClose} style={button}>Cancel</button>
-        <button type="button" onClick={save} disabled={!body || !rows || saving} style={{ ...primary, opacity: !body || !rows || saving ? 0.5 : 1 }}>
-          {saving ? 'Saving…' : offer ? 'Save' : 'Publish'}
-        </button>
+
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {!offer && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <p style={heading}>Seller</p>
+              <SellerPicker value={seller} onChange={s => { setSeller(s); setChosen(null); setPercent(''); setSizes({}) }} />
+            </div>
+          )}
+
+          {seller && (chosen ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {thumb((product as any)?.primary_image_url ?? offer?.product?.image_url)}
+              <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                <p style={heading}>{product?.name ?? offer?.product?.name}</p>
+                <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>{offer ? `${offer.seller.name} · ` : ''}{data ? fmtDT(Number(data.unit_price)) : ''}</p>
+              </div>
+              {!offer && <button type="button" style={link} onClick={() => { setChosen(null); setPercent(''); setSizes({}) }}>Change</button>}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <p style={heading}>Product</p>
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search a product…" style={input} />
+              <div style={{ maxHeight: 260, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {listed.map(p => (
+                  <button key={p.id} type="button" onClick={() => setChosen(p.id)} style={{ ...button, justifyContent: 'flex-start', gap: 10, textAlign: 'left', flexShrink: 0 }}>
+                    {thumb((p as any).primary_image_url)}
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{p.name}<br /><span style={{ color: '#94a3b8', fontWeight: 500 }}>{fmtDT(p.price)}</span></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          {data && !data.prices_differ && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <span style={{ ...heading, width: 70 }}>1 piece</span>
+                <span style={{ fontSize: 15, fontWeight: 800, color: '#94a3b8' }}>{fmtDT(Number(data.unit_price))} <span style={{ fontSize: 11 }}>(normal price)</span></span>
+              </div>
+              {[2, 3, ...(data.current[4] ? [4] : [])].map(q => (
+                <div key={q} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <span style={{ ...heading, width: 70 }}>{q} pieces</span>
+                    <input inputMode="decimal" autoComplete="off" value={totals[q] ?? ''} onChange={e => setTotals(v => ({ ...v, [q]: typed(e.target.value) }))}
+                      style={{ ...big, borderColor: errors[`tiers.${q}`] ? '#f87171' : 'rgba(255,255,255,0.12)' }} />
+                    <span style={{ color: '#94a3b8', fontWeight: 800 }}>DT</span>
+                  </label>
+                  {fieldError(`tiers.${q}`)}
+                </div>
+              ))}
+              <p style={hintText}>Total price before delivery. Fill in 2 pieces, 3 pieces, or both.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" style={choice(false)} onClick={() => setTotals(v => ({ ...v, 2: shown(data.shortcuts[2]) }))}>2nd at -50%</button>
+                <button type="button" style={choice(false)} onClick={() => setTotals(v => ({ ...v, 3: shown(data.shortcuts[3]) }))}>3rd free</button>
+              </div>
+            </div>
+          )}
+
+          {data?.prices_differ && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={heading}>Discount on the 2nd piece (%)</span>
+                <input inputMode="numeric" value={percent} onChange={e => setPercent(e.target.value.replace(/\D/g, '').slice(0, 2))} style={big} />
+              </label>
+              {fieldError('percent')}
+              <p style={hintText}>The variants of this product have different prices, so a fixed total is not possible.</p>
+              {offer?.preset === 'third_free' && !percent && <p style={hintText}>Current offer: buy 2, get the 3rd free. Leave empty to keep it.</p>}
+            </div>
+          )}
+
+          {data && data.bigger_sizes.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <p style={heading}>Do the pieces fit in the same parcel?</p>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {[true, false].map(yes => (
+                  <button key={String(yes)} type="button" aria-pressed={sameParcel === yes} style={choice(sameParcel === yes)} onClick={() => setSameParcel(yes)}>{yes ? 'Yes' : 'No'}</button>
+                ))}
+              </div>
+              {!sameParcel && (shape?.quantities ?? []).map(q => (
+                <div key={q} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ ...heading, width: 70 }}>{q} pieces</span>
+                  {['', ...data.bigger_sizes].map(s => (
+                    <button key={s || 'same'} type="button" aria-pressed={(sizes[q] ?? '') === s} style={choice((sizes[q] ?? '') === s)} onClick={() => setSizes(v => ({ ...v, [q]: s }))}>
+                      {s ? `Size ${s}` : 'Same parcel'}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {data && (dated ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+                <label style={hintText}>Starts (Tunis)<input type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} style={input} /></label>
+                <label style={hintText}>Ends (Tunis)<input type="datetime-local" value={endsAt} onChange={e => setEndsAt(e.target.value)} style={input} /></label>
+              </div>
+              {fieldError('ends_at')}
+              <button type="button" style={link} onClick={() => { setDated(false); setStartsAt(''); setEndsAt('') }}>Remove the dates</button>
+            </div>
+          ) : (
+            <button type="button" style={link} onClick={() => setDated(true)}>Add a date (optional)</button>
+          ))}
+
+          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {results.map(r => (
+              <div key={r.quantity} style={{ border: '1px solid rgba(16,185,129,0.35)', background: 'rgba(16,185,129,0.07)', borderRadius: 12, padding: '10px 12px', fontSize: 14, color: '#f1f5f9', lineHeight: 1.6 }}>
+                {r.quantity} pieces: the customer pays <strong style={{ whiteSpace: 'nowrap' }}>{fmtDT(r.client_pays)}</strong>, the seller receives <strong style={{ whiteSpace: 'nowrap' }}>{fmtDT(r.you_receive)}</strong>
+                <span style={{ display: 'block', fontSize: 11.5, color: '#94a3b8' }}>Delivery included · commission {fmtDT(r.commission)}</span>
+                {r.hidden && <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>Buyers will not see this quantity: it is not cheaper.</span>}
+              </div>
+            ))}
+          </div>
+          {otherError && <p role="alert" style={{ margin: 0, color: '#f87171', fontSize: 13, fontWeight: 700 }}>{otherError}</p>}
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, padding: '12px 16px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+          <button type="button" onClick={onClose} style={{ ...button, flex: 1, minHeight: 44 }}>Cancel</button>
+          <button type="button" onClick={save} disabled={!canPublish} style={{ ...primary, flex: 1.6, minHeight: 44, fontSize: 14, opacity: canPublish ? 1 : 0.5 }}>
+            {saving ? 'Saving…' : offer ? 'Save' : 'Publish'}
+          </button>
+        </div>
       </div>
-    </Modal>
+    </div>
   )
 }
