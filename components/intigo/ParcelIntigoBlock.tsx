@@ -53,7 +53,12 @@ export default function ParcelIntigoBlock({ intigo, onChanged, notify }: {
   const changeSize = async (size: ParcelSize) => {
     setBusy('size')
     try {
-      const res = await intigoApi.setSize(i.seller_order_id, size)
+      // A bigger parcel the platform would pay for is confirmed with its amount first
+      const res = await intigoApi.setSize(i.seller_order_id, size).catch((e: any) => {
+        if (e?.status !== 409) throw e
+        return window.confirm(`${e.message}\n\nChange the parcel size anyway?`) ? intigoApi.setSize(i.seller_order_id, size, true) : null
+      })
+      if (!res) return
       setDetail(res.data)
       notify('success', res.message ?? 'Parcel size updated.')
       onChanged()

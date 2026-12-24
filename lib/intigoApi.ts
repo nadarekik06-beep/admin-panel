@@ -165,7 +165,7 @@ export const intigoApi = {
   /** Read-only at Intigo (GET /parcels/{nid}); applies the status like a webhook */
   sync: (sellerOrderId: number) => request<Wrapped<ParcelIntigo> & { result?: string; status?: string }>('POST', `/admin/seller-orders/${sellerOrderId}/intigo/sync`),
   dismiss: (sellerOrderId: number) => request<{ success: boolean }>('POST', `/admin/seller-orders/${sellerOrderId}/intigo/dismiss`),
-  setSize: (sellerOrderId: number, size: ParcelSize) => request<Wrapped<ParcelIntigo>>('PUT', `/admin/seller-orders/${sellerOrderId}/parcel-size`, { size }),
+  setSize: (sellerOrderId: number, size: ParcelSize, confirmLoss = false) => request<Wrapped<ParcelIntigo>>('PUT', `/admin/seller-orders/${sellerOrderId}/parcel-size`, { size, confirm_loss: confirmLoss }),
   pickupAddresses: () => request<{ success: boolean; mode: string; data: PickupAddress[] }>('GET', '/admin/intigo/pickup-addresses'),
   setSellerPickup: (sellerId: number, index: number | null, label?: string | null) =>
     request<Wrapped<{ intigo_pickup_index: number | null; intigo_pickup_label: string | null }>>('PUT', `/admin/sellers/${sellerId}/intigo-pickup`, { index, label: label ?? null }),
