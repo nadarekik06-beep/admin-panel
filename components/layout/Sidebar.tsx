@@ -61,7 +61,7 @@ const navItems = [
   { href: '/products/new',        label: 'Add product',  icon: PackagePlus     },
   { href: '/product-changes',     label: 'Product Changes', icon: History },
 
-  { href: '/packs',                   label: 'Packs',           icon: Package2        },
+  { href: '/packs',                   label: 'Packs & offers',  icon: Package2        },
   { href: '/promotions',              label: 'Promotions',      icon: BadgePercent    },
 
   { href: '/orders',              label: 'Orders',       icon: ShoppingCart    },

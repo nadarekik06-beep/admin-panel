@@ -8,6 +8,8 @@ import {
   ShoppingBag, ToggleLeft, ToggleRight,
 } from 'lucide-react'
 import api from '@/lib/axios'
+import AdminOffers from '@/components/offers/AdminOffers'
+import PackForm from '@/components/offers/PackForm'
 import { format } from 'date-fns'
 
 import BrandLoader from '@/components/brand/BrandLoader'
@@ -31,6 +33,7 @@ interface Pack {
   items_count: number
   created_at: string
   updated_at: string
+  created_by?: 'seller' | 'admin'
   seller: {
     id: number
     name: string
@@ -707,8 +710,9 @@ function PackDetailDrawer({
 // ─── Pack Row ─────────────────────────────────────────────────────────────────
 
 function PackRow({
-  pack, onView, onApprove, onDelete, approving, deleting,
+  pack, onView, onEdit, onApprove, onDelete, approving, deleting,
 }: {
+  onEdit: () => void
   pack: Pack
   onView: () => void
   onApprove: () => void
@@ -745,7 +749,7 @@ function PackRow({
               {pack.name}
             </p>
             <p style={{ fontSize: 10, color: '#475569', margin: 0, fontFamily: 'monospace' }}>
-              {pack.items_count} item{pack.items_count !== 1 ? 's' : ''} · {pack.views} views
+              {pack.items_count} item{pack.items_count !== 1 ? 's' : ''} · {pack.views} views · by {pack.created_by ?? 'seller'}
             </p>
           </div>
         </div>
@@ -794,6 +798,10 @@ function PackRow({
       {/* Actions */}
       <td style={{ padding: '12px 14px' }}>
         <div style={{ display: 'flex', gap: 6 }}>
+          <button type="button" onClick={onEdit}
+            style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#cbd5e1', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>
+            Edit
+          </button>
           {/* View */}
           <button
             onClick={onView}
@@ -882,6 +890,9 @@ export default function AdminPacksPage() {
   const [dateTo,     setDateTo]     = useState('')
   const [page,       setPage]       = useState(1)
 
+  const [tab,      setTab]      = useState<'offers' | 'packs'>('offers')
+  const [packForm, setPackForm] = useState<{ id: number | null } | null>(null)
+
   // Detail drawer
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -957,7 +968,7 @@ export default function AdminPacksPage() {
             letterSpacing: '-0.02em',
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
-            <Package2 size={22} color="#db142e" /> Packs
+            <Package2 size={22} color="#db142e" /> Packs &amp; offers
           </h1>
           <p style={{ fontSize: 12, color: '#64748b', margin: 0 }}>
             Review and approve seller bundles · Commission on pack_price only
@@ -976,6 +987,27 @@ export default function AdminPacksPage() {
           <RefreshCw size={13} /> Refresh
         </button>
       </div>
+
+      <div role="tablist" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {(['offers', 'packs'] as const).map(key => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            style={{ padding: '9px 16px', borderRadius: 10, cursor: 'pointer', fontSize: 13, fontWeight: 800, border: `1px solid ${tab === key ? '#db142e' : 'rgba(255,255,255,0.1)'}`, background: tab === key ? 'rgba(219,20,46,0.15)' : 'rgba(255,255,255,0.04)', color: tab === key ? '#fff' : '#94a3b8' }}>
+            {key === 'offers' ? 'Quantity offers' : 'Packs'}
+          </button>
+        ))}
+        {tab === 'packs' && (
+          <button type="button" onClick={() => setPackForm({ id: null })}
+            style={{ marginLeft: 'auto', padding: '9px 16px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 800, border: 'none', background: '#db142e', color: '#fff' }}>
+            New pack for a seller
+          </button>
+        )}
+      </div>
+
+      {tab === 'offers' && <AdminOffers />}
+      {packForm && <PackForm packId={packForm.id} onClose={() => setPackForm(null)} onSaved={() => { setPackForm(null); load() }} />}
+
+      {/* The pack list, as before */}
+      <div style={{ display: tab === 'packs' ? 'flex' : 'none', flexDirection: 'column', gap: 20 }}>
 
       {/* ── Stats ── */}
       {stats && (
@@ -1136,6 +1168,7 @@ export default function AdminPacksPage() {
                 <tbody>
                   {packs.data.map(pack => (
                     <PackRow
+                      onEdit={() => setPackForm({ id: pack.id })}
                       key={pack.id}
                       pack={pack}
                       onView={() => openDrawer(pack.id)}
@@ -1181,6 +1214,8 @@ export default function AdminPacksPage() {
             </div>
           </div>
         )}
+      </div>
+
       </div>
 
       {/* Detail Drawer */}
